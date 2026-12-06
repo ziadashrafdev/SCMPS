@@ -1,0 +1,31 @@
+{
+  "name": "scmps",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JoKeR30558/SCMPS.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/JoKeR30558/SCMPS/issues"
+  },
+  "homepage": "https://github.com/JoKeR30558/SCMPS#readme",
+  "devDependencies": {
+    "turbo": "^2.11.14"
+  },
+  "packageManager": "npm@12.2.2"
+}
