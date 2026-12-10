@@ -10,3 +10,5 @@ export const db = drizzle(client, { schema });
 export { env };
 export { schema };
 export * from "./schema.js";
+export * from "./authorization.js";
+export * from "./services.js";

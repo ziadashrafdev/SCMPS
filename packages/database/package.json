@@ -23,7 +23,8 @@
     "build": "tsc -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.11",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "tsx": "^4.23.0"
   }
 }

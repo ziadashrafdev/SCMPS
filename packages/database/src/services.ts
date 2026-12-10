@@ -1,0 +1,390 @@
+import { and, count, eq, gt, sql } from 'drizzle-orm';
+
+import { db } from './index.js';
+import {
+  fines,
+  finePolicies,
+  parkingPermits,
+  parkingSpaces,
+  permitRequests,
+  user,
+  vehicles,
+  visitors,
+  violations,
+  occupancyHistory,
+} from './schema.js';
+import {
+  AuthorizationError,
+  requireRole,
+  type AuthenticatedUser,
+} from './authorization.js';
+
+export function normalizePlateNumber(plateNumber: string): string {
+  return plateNumber
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '');
+}
+
+export const VISITOR_PERMIT_DURATION_MS = 24 * 60 * 60 * 1000;
+
+export function createVisitorPermitDates(startDate = new Date()) {
+  return {
+    startDate,
+    expiryDate: new Date(startDate.getTime() + VISITOR_PERMIT_DURATION_MS),
+  };
+}
+
+export async function registerVehicle(
+  actor: AuthenticatedUser,
+  input: { plateNumber: string; make?: string; model?: string; color?: string },
+) {
+  requireRole(actor, ['CAMPUS_MEMBER']);
+  const plateNumber = normalizePlateNumber(input.plateNumber);
+  if (!plateNumber) throw new Error('License plate number is required.');
+
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, actor.id))
+      .for('update')
+      .limit(1);
+    const [owned] = await tx
+      .select({ value: count() })
+      .from(vehicles)
+      .where(eq(vehicles.ownerUserId, actor.id));
+    if (Number(owned?.value ?? 0) >= 2) {
+      throw new Error('A campus member cannot own more than two vehicles.');
+    }
+    const [vehicle] = await tx
+      .insert(vehicles)
+      .values({
+        ownerUserId: actor.id,
+        plateNumber,
+        make: input.make?.trim() || null,
+        model: input.model?.trim() || null,
+        color: input.color?.trim() || null,
+      })
+      .returning();
+    return vehicle;
+  });
+}
+
+export async function submitPermitRequest(
+  actor: AuthenticatedUser,
+  input: { vehicleId: string; zoneId: string },
+) {
+  requireRole(actor, ['CAMPUS_MEMBER']);
+  return db.transaction(async (tx) => {
+    const [vehicle] = await tx
+      .select()
+      .from(vehicles)
+      .where(
+        and(
+          eq(vehicles.id, input.vehicleId),
+          eq(vehicles.ownerUserId, actor.id),
+        ),
+      )
+      .limit(1);
+    if (!vehicle) throw new AuthorizationError('You do not own this vehicle.');
+    const [request] = await tx
+      .insert(permitRequests)
+      .values({
+        vehicleId: input.vehicleId,
+        requestedByUserId: actor.id,
+        zoneId: input.zoneId,
+        status: 'PENDING',
+      })
+      .returning();
+    return request;
+  });
+}
+
+export async function approvePermitRequest(
+  actor: AuthenticatedUser,
+  requestId: string,
+) {
+  requireRole(actor, ['UNIVERSITY_MANAGEMENT']);
+  return db.transaction(async (tx) => {
+    const [request] = await tx
+      .select()
+      .from(permitRequests)
+      .where(eq(permitRequests.id, requestId))
+      .for('update')
+      .limit(1);
+    if (!request) throw new Error('Permit request not found.');
+    if (request.status !== 'PENDING')
+      throw new Error('Permit request is not pending.');
+
+    await tx
+      .update(permitRequests)
+      .set({
+        status: 'APPROVED',
+        reviewedByUserId: actor.id,
+        reviewedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(permitRequests.id, requestId));
+
+    const now = new Date();
+    const [permit] = await tx
+      .insert(parkingPermits)
+      .values({
+        vehicleId: request.vehicleId,
+        zoneId: request.zoneId,
+        permitType: 'CAMPUS',
+        status: 'ACTIVE',
+        requestId,
+        issuedByUserId: actor.id,
+        startDate: now,
+        expiryDate: new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000),
+      })
+      .returning();
+    return { request: { ...request, status: 'APPROVED' as const }, permit };
+  });
+}
+
+export async function rejectPermitRequest(
+  actor: AuthenticatedUser,
+  requestId: string,
+  rejectionReason: string,
+) {
+  requireRole(actor, ['UNIVERSITY_MANAGEMENT']);
+  if (!rejectionReason.trim())
+    throw new Error('A rejection reason is required.');
+  return db.transaction(async (tx) => {
+    const [request] = await tx
+      .select()
+      .from(permitRequests)
+      .where(eq(permitRequests.id, requestId))
+      .for('update')
+      .limit(1);
+    if (!request) throw new Error('Permit request not found.');
+    if (request.status !== 'PENDING')
+      throw new Error('Permit request is not pending.');
+    const [updated] = await tx
+      .update(permitRequests)
+      .set({
+        status: 'REJECTED',
+        rejectionReason: rejectionReason.trim(),
+        reviewedByUserId: actor.id,
+        reviewedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(permitRequests.id, requestId))
+      .returning();
+    return updated;
+  });
+}
+
+export async function registerVisitorAndIssuePermit(
+  actor: AuthenticatedUser,
+  input: { name: string; plateNumber: string; zoneId: string },
+) {
+  requireRole(actor, ['SECURITY_OFFICER']);
+  const plateNumber = normalizePlateNumber(input.plateNumber);
+  if (!input.name.trim()) throw new Error('Visitor name is required.');
+  if (!plateNumber) throw new Error('License plate number is required.');
+
+  return db.transaction(async (tx) => {
+    const [active] = await tx
+      .select({ id: parkingPermits.id })
+      .from(parkingPermits)
+      .innerJoin(vehicles, eq(parkingPermits.vehicleId, vehicles.id))
+      .where(
+        and(
+          eq(vehicles.plateNumber, plateNumber),
+          eq(parkingPermits.permitType, 'VISITOR'),
+          eq(parkingPermits.status, 'ACTIVE'),
+          gt(parkingPermits.expiryDate, new Date()),
+        ),
+      )
+      .limit(1)
+      .for('update');
+    if (active)
+      throw new Error(
+        'An active visitor permit already exists for this plate.',
+      );
+
+    const [visitor] = await tx
+      .insert(visitors)
+      .values({
+        name: input.name.trim(),
+        plateNumber,
+      })
+      .returning();
+    let [vehicle] = await tx
+      .select()
+      .from(vehicles)
+      .where(eq(vehicles.plateNumber, plateNumber))
+      .limit(1);
+    if (!vehicle) {
+      [vehicle] = await tx
+        .insert(vehicles)
+        .values({
+          ownerUserId: null,
+          plateNumber,
+        })
+        .returning();
+    }
+
+    const dates = createVisitorPermitDates();
+    const [permit] = await tx
+      .insert(parkingPermits)
+      .values({
+        vehicleId: vehicle.id,
+        zoneId: input.zoneId,
+        permitType: 'VISITOR',
+        status: 'ACTIVE',
+        visitorId: visitor.id,
+        issuedByUserId: actor.id,
+        startDate: dates.startDate,
+        expiryDate: dates.expiryDate,
+      })
+      .returning();
+    return { visitor, vehicle, permit };
+  });
+}
+
+export async function confirmViolation(
+  actor: AuthenticatedUser,
+  violationId: string,
+) {
+  requireRole(actor, ['PARKING_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR']);
+  return db.transaction(async (tx) => {
+    const [violation] = await tx
+      .select()
+      .from(violations)
+      .where(eq(violations.id, violationId))
+      .for('update')
+      .limit(1);
+    if (!violation) throw new Error('Violation not found.');
+    if (violation.status !== 'PENDING')
+      throw new Error('Violation is not pending.');
+    const [policy] = await tx
+      .select()
+      .from(finePolicies)
+      .where(eq(finePolicies.violationType, violation.violationType))
+      .limit(1);
+    if (!policy)
+      throw new Error('No fine policy exists for this violation type.');
+
+    await tx
+      .update(violations)
+      .set({
+        status: 'CONFIRMED',
+        reviewedByUserId: actor.id,
+        reviewedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(violations.id, violationId));
+    const [fine] = await tx
+      .insert(fines)
+      .values({
+        violationId,
+        amount: policy.amount,
+        status: 'UNPAID',
+      })
+      .returning();
+    return { violation: { ...violation, status: 'CONFIRMED' as const }, fine };
+  });
+}
+
+export async function cancelViolation(
+  actor: AuthenticatedUser,
+  violationId: string,
+  cancellationReason: string,
+) {
+  requireRole(actor, ['PARKING_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR']);
+  if (!cancellationReason.trim())
+    throw new Error('A cancellation reason is required.');
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(violations)
+      .set({
+        status: 'CANCELLED',
+        cancellationReason: cancellationReason.trim(),
+        reviewedByUserId: actor.id,
+        reviewedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(violations.id, violationId), eq(violations.status, 'PENDING')),
+      )
+      .returning();
+    if (!updated) throw new Error('Violation not found or not pending.');
+    return updated;
+  });
+}
+
+export async function recordSecurityViolation(
+  actor: AuthenticatedUser,
+  input: {
+    vehicleId: string;
+    zoneId: string;
+    violationType: string;
+    description: string;
+  },
+) {
+  requireRole(actor, ['SECURITY_OFFICER']);
+  return db.transaction(async (tx) => {
+    const [record] = await tx
+      .insert(violations)
+      .values({
+        vehicleId: input.vehicleId,
+        zoneId: input.zoneId,
+        recordedByUserId: actor.id,
+        violationType: input.violationType,
+        description: input.description,
+        status: 'PENDING',
+      })
+      .returning();
+    return record;
+  });
+}
+
+export async function updateParkingSpaceOccupancy(
+  actor: AuthenticatedUser,
+  input: {
+    parkingSpaceId: string;
+    newStatus: 'AVAILABLE' | 'OCCUPIED';
+    source: 'SENSOR' | 'MANUAL';
+  },
+) {
+  requireRole(actor, [
+    'SECURITY_OFFICER',
+    'PARKING_ADMINISTRATOR',
+    'SYSTEM_ADMINISTRATOR',
+  ]);
+  return db.transaction(async (tx) => {
+    const [space] = await tx
+      .select()
+      .from(parkingSpaces)
+      .where(eq(parkingSpaces.id, input.parkingSpaceId))
+      .for('update')
+      .limit(1);
+    if (!space) throw new Error('Parking space not found.');
+    if (space.status === input.newStatus) return space;
+
+    await tx
+      .update(parkingSpaces)
+      .set({
+        status: input.newStatus,
+        updatedAt: new Date(),
+      })
+      .where(eq(parkingSpaces.id, input.parkingSpaceId));
+    await tx.insert(occupancyHistory).values({
+      parkingSpaceId: input.parkingSpaceId,
+      previousStatus: space.status,
+      newStatus: input.newStatus,
+      source: input.source,
+    });
+    const [updated] = await tx
+      .select()
+      .from(parkingSpaces)
+      .where(eq(parkingSpaces.id, input.parkingSpaceId))
+      .limit(1);
+    return updated;
+  });
+}
