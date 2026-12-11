@@ -1,28 +1,29 @@
-import { betterAuth } from "better-auth";
-import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { betterAuth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { admin } from 'better-auth/plugins';
+import { defaultRoles } from 'better-auth/plugins/admin/access';
+import { eq } from 'drizzle-orm';
 
-import { db, schema } from "@scmps/database";
-import { env } from "./env.js";
+import { db, schema } from '@scmps/database';
+import { env } from './env.js';
 
 export const auth = betterAuth({
   secret: env.authSecret,
   user: {
     additionalFields: {
       role: {
-        type: "string",
+        type: 'string',
         required: false,
-        defaultValue: "CAMPUS_MEMBER",
+        defaultValue: 'CAMPUS_MEMBER',
         input: false,
       },
       universityId: {
-        type: "string",
+        type: 'string',
         required: false,
         input: true,
       },
       isActive: {
-        type: "boolean",
+        type: 'boolean',
         required: false,
         defaultValue: true,
         input: false,
@@ -30,7 +31,7 @@ export const auth = betterAuth({
     },
   },
   database: drizzleAdapter(db, {
-    provider: "pg",
+    provider: 'pg',
     schema: {
       user: schema.user,
       session: schema.session,
@@ -45,8 +46,15 @@ export const auth = betterAuth({
   ...(env.trustedOrigins?.length ? { trustedOrigins: env.trustedOrigins } : {}),
   plugins: [
     admin({
-      defaultRole: "CAMPUS_MEMBER",
-      adminRoles: ["SYSTEM_ADMINISTRATOR"],
+      defaultRole: 'CAMPUS_MEMBER',
+      adminRoles: ['SYSTEM_ADMINISTRATOR'],
+      roles: {
+        CAMPUS_MEMBER: defaultRoles.user,
+        PARKING_ADMINISTRATOR: defaultRoles.user,
+        SECURITY_OFFICER: defaultRoles.user,
+        SYSTEM_ADMINISTRATOR: defaultRoles.admin,
+        UNIVERSITY_MANAGEMENT: defaultRoles.user,
+      },
     }),
   ],
   databaseHooks: {
@@ -54,12 +62,15 @@ export const auth = betterAuth({
       create: {
         before: async (session) => {
           const [accountUser] = await db
-            .select({ isActive: schema.user.isActive, banned: schema.user.banned })
+            .select({
+              isActive: schema.user.isActive,
+              banned: schema.user.banned,
+            })
             .from(schema.user)
             .where(eq(schema.user.id, session.userId))
             .limit(1);
           if (!accountUser?.isActive || accountUser.banned) {
-            throw new Error("This account is inactive.");
+            throw new Error('This account is inactive.');
           }
         },
       },

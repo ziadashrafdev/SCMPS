@@ -15,6 +15,7 @@ import {
 } from './schema.js';
 import {
   AuthorizationError,
+  DomainError,
   requireRole,
   type AuthenticatedUser,
 } from './authorization.js';
@@ -41,7 +42,8 @@ export async function registerVehicle(
 ) {
   requireRole(actor, ['CAMPUS_MEMBER']);
   const plateNumber = normalizePlateNumber(input.plateNumber);
-  if (!plateNumber) throw new Error('License plate number is required.');
+  if (!plateNumber)
+    throw new DomainError('License plate number is required.', 400);
 
   return db.transaction(async (tx) => {
     await tx
@@ -55,7 +57,10 @@ export async function registerVehicle(
       .from(vehicles)
       .where(eq(vehicles.ownerUserId, actor.id));
     if (Number(owned?.value ?? 0) >= 2) {
-      throw new Error('A campus member cannot own more than two vehicles.');
+      throw new DomainError(
+        'A campus member cannot own more than two vehicles.',
+        409,
+      );
     }
     const [vehicle] = await tx
       .insert(vehicles)
@@ -113,9 +118,9 @@ export async function approvePermitRequest(
       .where(eq(permitRequests.id, requestId))
       .for('update')
       .limit(1);
-    if (!request) throw new Error('Permit request not found.');
+    if (!request) throw new DomainError('Permit request not found.', 404);
     if (request.status !== 'PENDING')
-      throw new Error('Permit request is not pending.');
+      throw new DomainError('Permit request is not pending.', 409);
 
     await tx
       .update(permitRequests)
@@ -152,7 +157,7 @@ export async function rejectPermitRequest(
 ) {
   requireRole(actor, ['UNIVERSITY_MANAGEMENT']);
   if (!rejectionReason.trim())
-    throw new Error('A rejection reason is required.');
+    throw new DomainError('A rejection reason is required.', 400);
   return db.transaction(async (tx) => {
     const [request] = await tx
       .select()
@@ -160,9 +165,9 @@ export async function rejectPermitRequest(
       .where(eq(permitRequests.id, requestId))
       .for('update')
       .limit(1);
-    if (!request) throw new Error('Permit request not found.');
+    if (!request) throw new DomainError('Permit request not found.', 404);
     if (request.status !== 'PENDING')
-      throw new Error('Permit request is not pending.');
+      throw new DomainError('Permit request is not pending.', 409);
     const [updated] = await tx
       .update(permitRequests)
       .set({
@@ -184,8 +189,10 @@ export async function registerVisitorAndIssuePermit(
 ) {
   requireRole(actor, ['SECURITY_OFFICER']);
   const plateNumber = normalizePlateNumber(input.plateNumber);
-  if (!input.name.trim()) throw new Error('Visitor name is required.');
-  if (!plateNumber) throw new Error('License plate number is required.');
+  if (!input.name.trim())
+    throw new DomainError('Visitor name is required.', 400);
+  if (!plateNumber)
+    throw new DomainError('License plate number is required.', 400);
 
   return db.transaction(async (tx) => {
     const [active] = await tx
@@ -203,8 +210,9 @@ export async function registerVisitorAndIssuePermit(
       .limit(1)
       .for('update');
     if (active)
-      throw new Error(
+      throw new DomainError(
         'An active visitor permit already exists for this plate.',
+        409,
       );
 
     const [visitor] = await tx
@@ -259,16 +267,19 @@ export async function confirmViolation(
       .where(eq(violations.id, violationId))
       .for('update')
       .limit(1);
-    if (!violation) throw new Error('Violation not found.');
+    if (!violation) throw new DomainError('Violation not found.', 404);
     if (violation.status !== 'PENDING')
-      throw new Error('Violation is not pending.');
+      throw new DomainError('Violation is not pending.', 409);
     const [policy] = await tx
       .select()
       .from(finePolicies)
       .where(eq(finePolicies.violationType, violation.violationType))
       .limit(1);
     if (!policy)
-      throw new Error('No fine policy exists for this violation type.');
+      throw new DomainError(
+        'No fine policy exists for this violation type.',
+        409,
+      );
 
     await tx
       .update(violations)
@@ -284,7 +295,6 @@ export async function confirmViolation(
       .values({
         violationId,
         amount: policy.amount,
-        status: 'UNPAID',
       })
       .returning();
     return { violation: { ...violation, status: 'CONFIRMED' as const }, fine };
@@ -298,7 +308,7 @@ export async function cancelViolation(
 ) {
   requireRole(actor, ['PARKING_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR']);
   if (!cancellationReason.trim())
-    throw new Error('A cancellation reason is required.');
+    throw new DomainError('A cancellation reason is required.', 400);
   return db.transaction(async (tx) => {
     const [updated] = await tx
       .update(violations)
@@ -313,7 +323,8 @@ export async function cancelViolation(
         and(eq(violations.id, violationId), eq(violations.status, 'PENDING')),
       )
       .returning();
-    if (!updated) throw new Error('Violation not found or not pending.');
+    if (!updated)
+      throw new DomainError('Violation not found or not pending.', 409);
     return updated;
   });
 }
@@ -364,7 +375,7 @@ export async function updateParkingSpaceOccupancy(
       .where(eq(parkingSpaces.id, input.parkingSpaceId))
       .for('update')
       .limit(1);
-    if (!space) throw new Error('Parking space not found.');
+    if (!space) throw new DomainError('Parking space not found.', 404);
     if (space.status === input.newStatus) return space;
 
     await tx
