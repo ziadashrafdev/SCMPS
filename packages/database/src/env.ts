@@ -1,12 +1,14 @@
-import { config } from "dotenv";
-import { fileURLToPath } from "node:url";
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
 
-config({ path: fileURLToPath(new URL("../../../.env", import.meta.url)) });
+config({ path: resolve(process.cwd(), '../../.env') });
 
 const databaseUrl = process.env.DATABASE_URL;
 
 if (!databaseUrl) {
-  throw new Error("DATABASE_URL must be set before using the database package.");
+  throw new Error(
+    'DATABASE_URL must be set before using the database package.',
+  );
 }
 
 export const env = { databaseUrl };

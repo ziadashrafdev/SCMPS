@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
-config({ path: fileURLToPath(new URL('../../../.env', import.meta.url)) });
+config({ path: resolve(process.cwd(), '../../.env') });
 
 const port = Number(process.env.PORT ?? 4000);
 

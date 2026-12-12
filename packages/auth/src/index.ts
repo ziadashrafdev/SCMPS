@@ -2,6 +2,7 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin } from 'better-auth/plugins';
 import { defaultRoles } from 'better-auth/plugins/admin/access';
+import { nextCookies } from 'better-auth/next-js';
 import { eq } from 'drizzle-orm';
 
 import { db, schema } from '@scmps/database';
@@ -56,6 +57,7 @@ export const auth = betterAuth({
         UNIVERSITY_MANAGEMENT: defaultRoles.user,
       },
     }),
+    nextCookies(),
   ],
   databaseHooks: {
     session: {
