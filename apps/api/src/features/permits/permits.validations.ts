@@ -2,7 +2,10 @@ import { z } from 'zod';
 
 export const createPermitRequestSchema = z.object({
   vehicleId: z.string().uuid(),
-  zoneId: z.string().uuid(),
+});
+
+export const approvePermitRequestSchema = z.object({
+  expiryDate: z.iso.datetime(),
 });
 
 export const rejectPermitRequestSchema = z.object({

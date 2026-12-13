@@ -11,9 +11,11 @@ import {
 import { desc, eq } from 'drizzle-orm';
 
 import type {
+  ApprovePermitRequestInput,
   CreatePermitRequestInput,
   CreateVisitorPermitInput,
   PermitRequest,
+  PermitRequestWithDetails,
   PermitWithDetails,
   RejectPermitRequestInput,
 } from './permits.types.js';
@@ -32,7 +34,7 @@ export async function listPermits(
       schema.vehicles,
       eq(schema.parkingPermits.vehicleId, schema.vehicles.id),
     )
-    .innerJoin(
+    .leftJoin(
       schema.parkingZones,
       eq(schema.parkingPermits.zoneId, schema.parkingZones.id),
     )
@@ -46,17 +48,34 @@ export async function listPermits(
 
 export async function listPermitRequests(
   actor: AuthenticatedUser,
-): Promise<PermitRequest[]> {
+): Promise<PermitRequestWithDetails[]> {
   requireRole(actor, ['CAMPUS_MEMBER', 'UNIVERSITY_MANAGEMENT']);
-  return db
-    .select()
+  const requests = await db
+    .select({
+      request: schema.permitRequests,
+      requesterName: schema.user.name,
+      plateNumber: schema.vehicles.plateNumber,
+    })
     .from(schema.permitRequests)
+    .leftJoin(
+      schema.user,
+      eq(schema.permitRequests.requestedByUserId, schema.user.id),
+    )
+    .innerJoin(
+      schema.vehicles,
+      eq(schema.permitRequests.vehicleId, schema.vehicles.id),
+    )
     .where(
       actor.role === 'CAMPUS_MEMBER'
         ? eq(schema.permitRequests.requestedByUserId, actor.id)
         : undefined,
     )
     .orderBy(desc(schema.permitRequests.createdAt));
+
+  return requests.map(({ request, ...details }) => ({
+    ...request,
+    ...details,
+  }));
 }
 
 export function createPermitRequest(
@@ -69,8 +88,9 @@ export function createPermitRequest(
 export function approvePermitRequest(
   actor: AuthenticatedUser,
   requestId: string,
+  input: ApprovePermitRequestInput,
 ) {
-  return approveRequest(actor, requestId);
+  return approveRequest(actor, requestId, input.expiryDate);
 }
 
 export function rejectPermitRequest(

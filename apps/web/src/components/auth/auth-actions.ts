@@ -16,7 +16,7 @@ export async function authenticateAction(
     return { fieldErrors: {}, formError: 'Unable to process this request.' };
   }
 
-  const { name, email, password, fieldErrors } = validateAuthForm(
+  const { name, email, password, universityId, fieldErrors } = validateAuthForm(
     mode,
     formData,
   );
@@ -29,7 +29,12 @@ export async function authenticateAction(
   try {
     if (mode === 'register') {
       await auth.api.signUpEmail({
-        body: { name, email, password },
+        body: {
+          name,
+          email,
+          password,
+          ...(universityId ? { universityId } : {}),
+        },
         headers: requestHeaders,
       });
     } else {

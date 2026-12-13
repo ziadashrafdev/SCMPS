@@ -122,7 +122,7 @@ export const vehicles = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     ownerUserId: text('owner_user_id').references(() => user.id, {
-      onDelete: 'cascade',
+      onDelete: 'set null',
     }),
     plateNumber: text('plate_number').notNull().unique(),
     make: text('make'),
@@ -190,6 +190,11 @@ export const parkingSpaces = pgTable(
   ],
 );
 
+export const gateStatusEnum = pgEnum('gate_status', [
+  'OPEN',
+  'CLOSED',
+]);
+
 export const permitRequestStatusEnum = pgEnum('permit_request_status', [
   'PENDING',
   'APPROVED',
@@ -203,15 +208,14 @@ export const permitRequests = pgTable(
       .notNull()
       .references(() => vehicles.id, { onDelete: 'restrict' }),
     requestedByUserId: text('requested_by_user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'restrict' }),
-    zoneId: uuid('zone_id')
-      .notNull()
-      .references(() => parkingZones.id, { onDelete: 'restrict' }),
+      .references(() => user.id, { onDelete: 'set null' }),
+    zoneId: uuid('zone_id').references(() => parkingZones.id, {
+      onDelete: 'restrict',
+    }),
     status: permitRequestStatusEnum('status').notNull().default('PENDING'),
     rejectionReason: text('rejection_reason'),
     reviewedByUserId: text('reviewed_by_user_id').references(() => user.id, {
-      onDelete: 'restrict',
+      onDelete: 'set null',
     }),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -262,9 +266,9 @@ export const parkingPermits = pgTable(
     vehicleId: uuid('vehicle_id')
       .notNull()
       .references(() => vehicles.id, { onDelete: 'restrict' }),
-    zoneId: uuid('zone_id')
-      .notNull()
-      .references(() => parkingZones.id, { onDelete: 'restrict' }),
+    zoneId: uuid('zone_id').references(() => parkingZones.id, {
+      onDelete: 'restrict',
+    }),
     permitType: permitTypeEnum('permit_type').notNull(),
     status: permitStatusEnum('status').notNull().default('ACTIVE'),
     requestId: uuid('request_id')
@@ -274,8 +278,7 @@ export const parkingPermits = pgTable(
       onDelete: 'restrict',
     }),
     issuedByUserId: text('issued_by_user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'restrict' }),
+      .references(() => user.id, { onDelete: 'set null' }),
     startDate: timestamp('start_date', { withTimezone: true }).notNull(),
     expiryDate: timestamp('expiry_date', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -310,8 +313,7 @@ export const violations = pgTable(
       .notNull()
       .references(() => vehicles.id, { onDelete: 'restrict' }),
     recordedByUserId: text('recorded_by_user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'restrict' }),
+      .references(() => user.id, { onDelete: 'set null' }),
     zoneId: uuid('zone_id')
       .notNull()
       .references(() => parkingZones.id, { onDelete: 'restrict' }),
@@ -320,7 +322,7 @@ export const violations = pgTable(
     status: violationStatusEnum('status').notNull().default('PENDING'),
     cancellationReason: text('cancellation_reason'),
     reviewedByUserId: text('reviewed_by_user_id').references(() => user.id, {
-      onDelete: 'restrict',
+      onDelete: 'set null',
     }),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -368,6 +370,7 @@ export const gates = pgTable(
       .notNull()
       .references(() => parkingZones.id, { onDelete: 'restrict' }),
     isActive: boolean('is_active').notNull().default(true),
+    status: gateStatusEnum('status').notNull().default('CLOSED'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

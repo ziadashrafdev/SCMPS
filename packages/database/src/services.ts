@@ -36,6 +36,20 @@ export function createVisitorPermitDates(startDate = new Date()) {
   };
 }
 
+export function createCampusPermitExpiryDate(
+  expiryDate: string,
+  now = new Date(),
+): Date {
+  const parsedDate = new Date(expiryDate);
+  if (
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.getTime() <= now.getTime()
+  ) {
+    throw new DomainError('Permit expiry date must be in the future.', 400);
+  }
+  return parsedDate;
+}
+
 export async function registerVehicle(
   actor: AuthenticatedUser,
   input: { plateNumber: string; make?: string; model?: string; color?: string },
@@ -78,7 +92,7 @@ export async function registerVehicle(
 
 export async function submitPermitRequest(
   actor: AuthenticatedUser,
-  input: { vehicleId: string; zoneId: string },
+  input: { vehicleId: string },
 ) {
   requireRole(actor, ['CAMPUS_MEMBER']);
   return db.transaction(async (tx) => {
@@ -98,7 +112,6 @@ export async function submitPermitRequest(
       .values({
         vehicleId: input.vehicleId,
         requestedByUserId: actor.id,
-        zoneId: input.zoneId,
         status: 'PENDING',
       })
       .returning();
@@ -109,8 +122,12 @@ export async function submitPermitRequest(
 export async function approvePermitRequest(
   actor: AuthenticatedUser,
   requestId: string,
+  expiryDate: string,
 ) {
   requireRole(actor, ['UNIVERSITY_MANAGEMENT']);
+  const now = new Date();
+  const permitExpiryDate = createCampusPermitExpiryDate(expiryDate, now);
+
   return db.transaction(async (tx) => {
     const [request] = await tx
       .select()
@@ -132,18 +149,17 @@ export async function approvePermitRequest(
       })
       .where(eq(permitRequests.id, requestId));
 
-    const now = new Date();
     const [permit] = await tx
       .insert(parkingPermits)
       .values({
         vehicleId: request.vehicleId,
-        zoneId: request.zoneId,
+        zoneId: null,
         permitType: 'CAMPUS',
         status: 'ACTIVE',
         requestId,
         issuedByUserId: actor.id,
         startDate: now,
-        expiryDate: new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000),
+        expiryDate: permitExpiryDate,
       })
       .returning();
     return { request: { ...request, status: 'APPROVED' as const }, permit };

@@ -27,6 +27,27 @@ test('visitor permits expire exactly 24 hours after issue', async () => {
   );
 });
 
+test('campus permit expiry dates must be in the future', async () => {
+  process.env.DATABASE_URL ??=
+    '******localhost:5432/scmps';
+  const { createCampusPermitExpiryDate } = await import('./services.js');
+  const now = new Date('2026-01-01T12:00:00.000Z');
+  const expiryDate = new Date('2026-03-01T21:59:59.999Z');
+
+  assert.equal(
+    createCampusPermitExpiryDate(expiryDate.toISOString(), now).getTime(),
+    expiryDate.getTime(),
+  );
+  assert.throws(
+    () =>
+      createCampusPermitExpiryDate(
+        '2026-01-01T11:59:59.999Z',
+        now,
+      ),
+    /Permit expiry date must be in the future/,
+  );
+});
+
 test('role checks reject unauthorized and inactive users', () => {
   const campus: AuthenticatedUser = {
     id: 'campus-1',

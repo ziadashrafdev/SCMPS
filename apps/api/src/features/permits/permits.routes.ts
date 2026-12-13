@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { parseBody, parseUuid } from '../../lib/input.js';
 import { requireSession, type ApiEnv } from '../../middleware/auth.js';
 import {
+  approvePermitRequestSchema,
   createPermitRequestSchema,
   createVisitorPermitSchema,
   rejectPermitRequestSchema,
@@ -39,7 +40,12 @@ permitsRoutes.post(
   requireSession,
   async (c) => {
     const requestId = parseUuid(c.req.param('requestId'));
-    const result = await approvePermitRequest(c.get('currentUser'), requestId);
+    const input = await parseBody(c, approvePermitRequestSchema);
+    const result = await approvePermitRequest(
+      c.get('currentUser'),
+      requestId,
+      input,
+    );
     return c.json(result);
   },
 );

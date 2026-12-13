@@ -14,3 +14,10 @@ export const userProfileSchema = z.object({
   universityId: z.string().nullable(),
   image: z.string().nullable(),
 });
+
+export const updateUserSchema = z
+  .object({
+    role: userProfileSchema.shape.role.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((input) => input.role !== undefined || input.isActive !== undefined);

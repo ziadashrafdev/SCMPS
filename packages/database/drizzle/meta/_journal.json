@@ -22,6 +22,27 @@
       "when": 1796933697774,
       "tag": "0002_thick_karnak",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797190711034,
+      "tag": "0003_first_rocket_racer",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797190711035,
+      "tag": "0004_gate_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797195458354,
+      "tag": "0005_numerous_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

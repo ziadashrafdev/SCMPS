@@ -17,7 +17,7 @@ app.use(
   cors({
     origin: (origin) => (env.trustedOrigins.includes(origin) ? origin : ''),
     credentials: true,
-    allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
   }),
 );

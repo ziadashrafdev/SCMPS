@@ -77,6 +77,20 @@ export function AuthForm({ mode }: AuthFormProps) {
               </Field>
             )}
 
+            {isRegister && (
+              <Field>
+                <FieldLabel htmlFor='universityId'>
+                  University ID <span className='text-muted-foreground'>(optional)</span>
+                </FieldLabel>
+                <Input
+                  id='universityId'
+                  name='universityId'
+                  autoComplete='off'
+                  disabled={isPending}
+                />
+              </Field>
+            )}
+
             <Field data-invalid={Boolean(fieldErrors.email)}>
               <FieldLabel htmlFor='email'>Email address</FieldLabel>
               <Input

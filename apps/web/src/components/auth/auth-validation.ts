@@ -6,6 +6,7 @@ export function validateAuthForm(mode: AuthMode, formData: FormData) {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
   const confirmPassword = String(formData.get('confirmPassword') ?? '');
+  const universityId = String(formData.get('universityId') ?? '').trim();
   const fieldErrors: AuthFieldErrors = {};
 
   if (isRegister && !name) {
@@ -30,5 +31,5 @@ export function validateAuthForm(mode: AuthMode, formData: FormData) {
     fieldErrors.confirmPassword = 'Passwords do not match.';
   }
 
-  return { name, email, password, fieldErrors };
+  return { name, email, password, universityId, fieldErrors };
 }
