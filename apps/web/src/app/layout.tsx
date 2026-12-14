@@ -18,8 +18,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SCMPS | University Parking Management",
-  description: "University parking management system.",
+  title: "SCMPS | Smart Campus Parking",
+  description:
+    "A smarter way to connect campus parking, permits, and access — all in one place.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
