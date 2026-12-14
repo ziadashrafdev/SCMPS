@@ -5,6 +5,7 @@ import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { dashboardApi } from './api';
+import { EmptyState } from './empty-state';
 import type { ManagedUser, UserRole } from './types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -183,9 +184,11 @@ export function UserManagement({
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Loading users...</p>
         ) : filteredUsers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {users.length === 0 ? 'No users found.' : 'No matching users.'}
-          </p>
+          <EmptyState
+            message={
+              users.length === 0 ? 'No users found.' : 'No matching users.'
+            }
+          />
         ) : (
           <Table>
             <TableHeader>

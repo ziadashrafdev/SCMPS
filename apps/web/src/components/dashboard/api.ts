@@ -166,7 +166,7 @@ export const dashboardApi = {
       { rejectionReason },
     ),
   confirmViolation: (violationId: string) =>
-    post<{ violation: Violation; fine: { amount: string } }>(
+    post<{ violation: Violation; fine: { amount: string } | null }>(
       `/violations/${violationId}/confirm`,
       {},
     ),

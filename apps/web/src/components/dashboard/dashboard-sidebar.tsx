@@ -72,6 +72,7 @@ function NavigationLink({
       <SidebarMenuButton
         isActive={isActive}
         data-nav-section={id}
+        className='mx-1 h-10 rounded-xl px-3 data-active:bg-gradient-to-r data-active:from-sidebar-primary data-active:to-sidebar-primary/75 data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-md data-active:shadow-sidebar-primary/20'
         render={<Link href={href} />}
         onClick={() => {
           if (isMobile) setOpenMobile(false);
@@ -197,15 +198,15 @@ export function DashboardSidebar({
 
   return (
     <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader className="gap-3 p-4">
-        <div className="flex items-center gap-2 px-2">
-          <div className="flex size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-            <ParkingCircle className="size-4" />
+      <SidebarHeader className="gap-3 p-5">
+        <div className="flex items-center gap-3 px-1">
+          <div className="flex size-10 items-center justify-center rounded-2xl bg-gradient-to-br from-sidebar-primary to-sidebar-primary/75 text-sidebar-primary-foreground shadow-md shadow-sidebar-primary/20">
+            <ParkingCircle className="size-5" />
           </div>
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <p className="truncate text-sm font-semibold">SCMPS</p>
-            <p className="truncate text-xs text-muted-foreground">
-              Parking management
+            <p className="truncate text-sm font-bold tracking-tight">SCMPS</p>
+            <p className="truncate text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Campus mobility
             </p>
           </div>
         </div>
@@ -213,9 +214,11 @@ export function DashboardSidebar({
 
       <SidebarSeparator />
 
-      <SidebarContent>
+      <SidebarContent className="gap-1 px-2">
         <SidebarGroup>
-          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarGroupLabel className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em]">
+            Workspace
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {workspaceItems.map((item) => (
@@ -230,7 +233,9 @@ export function DashboardSidebar({
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Records</SidebarGroupLabel>
+          <SidebarGroupLabel className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em]">
+            Records
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {recordItems.map((item) => (
@@ -248,8 +253,8 @@ export function DashboardSidebar({
       <SidebarSeparator />
 
       <SidebarFooter className="gap-3 p-3">
-        <div className="flex min-w-0 items-center gap-2 px-1">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-sidebar-accent-foreground">
+        <div className="flex min-w-0 items-center gap-2 rounded-xl border border-sidebar-border/70 bg-background/70 p-2">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-accent text-sidebar-accent-foreground">
             {data?.user.role === 'CAMPUS_MEMBER' ? (
               <GraduationCap className="size-4" />
             ) : (
@@ -272,7 +277,12 @@ export function DashboardSidebar({
         </div>
         {data && (
           <div className="flex items-center justify-between gap-2 px-1 group-data-[collapsible=icon]:hidden">
-            <Badge variant="secondary">{roleLabels[data.user.role]}</Badge>
+            <Badge
+              variant="secondary"
+              className="max-w-full truncate rounded-full px-2.5 py-1 text-[10px] font-medium"
+            >
+              {roleLabels[data.user.role]}
+            </Badge>
           </div>
         )}
         <SidebarMenu>

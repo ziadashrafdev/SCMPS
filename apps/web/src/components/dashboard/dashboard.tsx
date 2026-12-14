@@ -3,22 +3,33 @@
 import { authClient } from '@scmps/auth/client';
 import {
   ArrowUpRight,
+  BadgeCheck,
+  CarFront,
+  ClipboardList,
   LoaderCircle,
   LogOut,
   Monitor,
   Moon,
+  ParkingCircle,
   RefreshCw,
   Sun,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { toast } from 'sonner';
 
 import { dashboardApi } from './api';
 import { DashboardSidebar } from './dashboard-sidebar';
 import { DashboardTables } from './dashboard-tables';
+import { EmptyState } from './empty-state';
 import { RoleActions } from './role-actions';
 import { UserManagement } from './user-management';
 import type { DashboardData, DashboardSection, UserRole } from './types';
@@ -56,11 +67,11 @@ const roleLabels: Record<UserRole, string> = {
 
 function ThemeModeToggle() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   return (
     <Select
@@ -189,15 +200,24 @@ async function fetchDashboardData(): Promise<DashboardData> {
 function MetricCard({
   label,
   value,
+  icon: Icon,
 }: {
   label: string;
   value: number | string;
+  icon: typeof ParkingCircle;
 }) {
   return (
-    <Card>
-      <CardHeader className='pb-2'>
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className='text-2xl'>{value}</CardTitle>
+    <Card className='bg-gradient-to-br from-card to-muted/30'>
+      <CardHeader className='flex flex-row items-center justify-between gap-4'>
+        <div className='space-y-2'>
+          <CardDescription>{label}</CardDescription>
+          <CardTitle className='text-3xl font-semibold tracking-tight tabular-nums'>
+            {value}
+          </CardTitle>
+        </div>
+        <div className='flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary'>
+          <Icon className='size-5' aria-hidden='true' />
+        </div>
       </CardHeader>
     </Card>
   );
@@ -313,15 +333,15 @@ export function Dashboard({ section }: { section: DashboardSection }) {
   if (!data) {
     return (
       <TooltipProvider>
-        <SidebarProvider defaultOpen>
+        <SidebarProvider defaultOpen className='bg-muted/40'>
           <DashboardSidebar
             data={null}
             disabled={isWorking}
             onSignOut={() => void signOut()}
             activeSection={section}
           />
-          <SidebarInset className='min-h-svh'>
-            <header className='flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4 rounded-tl-lg rounded-tr-lg'>
+          <SidebarInset className='min-h-svh bg-muted/30'>
+            <header className='flex h-14 shrink-0 items-center gap-2 border-b border-border/70 bg-background/85 px-4 backdrop-blur rounded-tl-xl rounded-tr-xl'>
               <SidebarTrigger />
               <Separator orientation='vertical' className='mx-1 h-4' />
               <p className='truncate text-sm font-medium'>
@@ -388,15 +408,15 @@ export function Dashboard({ section }: { section: DashboardSection }) {
 
   return (
     <TooltipProvider>
-      <SidebarProvider defaultOpen>
+      <SidebarProvider defaultOpen className='bg-muted/40'>
         <DashboardSidebar
           data={data}
           disabled={isWorking}
           onSignOut={() => void signOut()}
           activeSection={section}
         />
-        <SidebarInset className='min-h-svh'>
-          <header className='sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur rounded-tl-lg rounded-tr-lg'>
+        <SidebarInset className='min-h-svh bg-muted/30'>
+          <header className='sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border/70 bg-background/85 px-4 backdrop-blur rounded-tl-xl rounded-tr-xl'>
             <SidebarTrigger />
             <Separator orientation='vertical' className='mx-1 h-4' />
             <div className='min-w-0'>
@@ -409,16 +429,17 @@ export function Dashboard({ section }: { section: DashboardSection }) {
             </div>
           </header>
 
-          <div className='mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 p-4 md:p-8'>
+          <div className='mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-8 p-5 sm:p-6 lg:p-8'>
             <header className='flex flex-wrap items-end justify-between gap-4'>
-              <div className='space-y-1'>
-                <p className='text-sm text-muted-foreground'>
+              <div className='space-y-2'>
+                <p className='inline-flex items-center gap-2 rounded-full border border-border/70 bg-background px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm'>
+                  <span className='size-1.5 rounded-full bg-primary' aria-hidden='true' />
                   {roleLabels[data.user.role]}
                 </p>
-                <h1 className='text-3xl font-semibold tracking-tight'>
+                <h1 className='text-3xl font-semibold tracking-tight sm:text-4xl'>
                   {sectionContent[section].title}
                 </h1>
-                <p className='text-sm text-muted-foreground'>
+                <p className='max-w-2xl text-sm leading-6 text-muted-foreground'>
                   {sectionContent[section].description}
                 </p>
               </div>
@@ -430,12 +451,21 @@ export function Dashboard({ section }: { section: DashboardSection }) {
                   aria-label='Dashboard summary'
                   className='grid gap-4 sm:grid-cols-2 xl:grid-cols-5'
                 >
-                  <MetricCard label='Parking zones' value={data.zones.length} />
+                  <MetricCard
+                    label='Parking zones'
+                    value={data.zones.length}
+                    icon={ParkingCircle}
+                  />
                   <MetricCard
                     label='Occupied spaces'
                     value={`${occupiedSpaces}/${data.spaces.length}`}
+                    icon={ParkingCircle}
                   />
-                  <MetricCard label='Vehicles' value={data.vehicles.length} />
+                  <MetricCard
+                    label='Vehicles'
+                    value={data.vehicles.length}
+                    icon={CarFront}
+                  />
                   <MetricCard
                     label='Active permits'
                     value={
@@ -443,8 +473,13 @@ export function Dashboard({ section }: { section: DashboardSection }) {
                         (item) => item.permit.status === 'ACTIVE',
                       ).length
                     }
+                    icon={BadgeCheck}
                   />
-                  <MetricCard label='Items needing review' value={pendingCount} />
+                  <MetricCard
+                    label='Items needing review'
+                    value={pendingCount}
+                    icon={ClipboardList}
+                  />
                 </section>
 
                 <section
@@ -468,9 +503,7 @@ export function Dashboard({ section }: { section: DashboardSection }) {
                     </CardHeader>
                     <CardContent className='space-y-5'>
                       {data.zones.length === 0 ? (
-                        <p className='text-sm text-muted-foreground'>
-                          No parking zones have been added yet.
-                        </p>
+                        <EmptyState message='No parking zones have been added yet.' />
                       ) : (
                         data.zones.map((zone) => {
                           const spaces = data.spaces.filter(
@@ -531,19 +564,17 @@ export function Dashboard({ section }: { section: DashboardSection }) {
                     </CardHeader>
                     <CardContent className='space-y-4'>
                       <div className='grid grid-cols-2 gap-3'>
-                        <div className='rounded-lg border p-3'>
+                        <div className='rounded-xl border border-border/70 bg-muted/30 p-4'>
                           <p className='text-sm text-muted-foreground'>Open</p>
                           <p className='mt-1 text-2xl font-semibold'>{openGates}</p>
                         </div>
-                        <div className='rounded-lg border p-3'>
+                        <div className='rounded-xl border border-border/70 bg-muted/30 p-4'>
                           <p className='text-sm text-muted-foreground'>Closed</p>
                           <p className='mt-1 text-2xl font-semibold'>{closedGates}</p>
                         </div>
                       </div>
                       {data.gates.length === 0 ? (
-                        <p className='text-sm text-muted-foreground'>
-                          No gates have been added yet.
-                        </p>
+                        <EmptyState message='No gates have been added yet.' />
                       ) : (
                         <div className='divide-y'>
                           {data.gates.slice(0, 4).map((gate) => {

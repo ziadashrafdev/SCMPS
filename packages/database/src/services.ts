@@ -292,12 +292,6 @@ export async function confirmViolation(
       .from(finePolicies)
       .where(eq(finePolicies.violationType, violation.violationType))
       .limit(1);
-    if (!policy)
-      throw new DomainError(
-        'No fine amount is specified for this violation type.',
-        409,
-      );
-
     await tx
       .update(violations)
       .set({
@@ -307,13 +301,15 @@ export async function confirmViolation(
         updatedAt: new Date(),
       })
       .where(eq(violations.id, violationId));
-    const [fine] = await tx
-      .insert(fines)
-      .values({
-        violationId,
-        amount: policy.amount,
-      })
-      .returning();
+    const [fine] = policy
+      ? await tx
+          .insert(fines)
+          .values({
+            violationId,
+            amount: policy.amount,
+          })
+          .returning()
+      : [null];
     return { violation: { ...violation, status: 'CONFIRMED' as const }, fine };
   });
 }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Search } from 'lucide-react';
 
 import { dashboardApi } from './api';
+import { EmptyState } from './empty-state';
 import { violationTypes } from './types';
 import type {
   DashboardData,
@@ -154,7 +155,7 @@ function VehicleTable({ data }: { data: DashboardData }) {
       </CardHeader>
       <CardContent>
         {data.vehicles.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No vehicles found.</p>
+          <EmptyState message="No vehicles found." />
         ) : (
           <div className="space-y-4">
             <TableSearch
@@ -164,9 +165,7 @@ function VehicleTable({ data }: { data: DashboardData }) {
               value={search}
             />
             {filteredVehicles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No matching vehicles.
-              </p>
+              <EmptyState message="No matching vehicles." />
             ) : (
               <Table>
                 <TableHeader>
@@ -274,7 +273,7 @@ function PermitTable({ data }: { data: DashboardData }) {
       </CardHeader>
       <CardContent>
         {data.permits.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No permits found.</p>
+          <EmptyState message="No permits found." />
         ) : (
           <div className="space-y-4">
             <TableSearch
@@ -284,9 +283,7 @@ function PermitTable({ data }: { data: DashboardData }) {
               value={search}
             />
             {filteredPermits.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No matching permits.
-              </p>
+              <EmptyState message="No matching permits." />
             ) : (
               <Table>
                 <TableHeader>
@@ -370,9 +367,7 @@ function PermitRequestTable({
       </CardHeader>
       <CardContent>
         {data.requests.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No permit requests found.
-          </p>
+          <EmptyState message="No permit requests found." />
         ) : (
           <div className="space-y-4">
             <TableSearch
@@ -382,9 +377,7 @@ function PermitRequestTable({
               value={search}
             />
             {filteredRequests.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No matching permit requests.
-              </p>
+              <EmptyState message="No matching permit requests." />
             ) : (
               <Table>
                 <TableHeader>
@@ -633,13 +626,9 @@ function ParkingSpaceTable({
         />
       )}
       {data.zones.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No parking zones have been added yet.
-        </p>
+        <EmptyState message="No parking zones have been added yet." />
       ) : filteredZones.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No matching parking zones or spaces.
-        </p>
+        <EmptyState message="No matching parking zones or spaces." />
       ) : (
         filteredZones.map((zone) => {
           const allSpaces = data.spaces.filter(
@@ -685,9 +674,10 @@ function ParkingSpaceTable({
                   </div>
                 )}
                 {spaces.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No parking spaces in this zone.
-                  </p>
+                  <EmptyState
+                    size="compact"
+                    message="No parking spaces in this zone."
+                  />
                 ) : (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
                     {spaces.map((space) => {
@@ -831,11 +821,11 @@ function GateTable({
       {data.gates.length === 0 ? (
         <Card>
           <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">No gates found.</p>
+            <EmptyState message="No gates found." />
           </CardContent>
         </Card>
       ) : filteredGates.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No matching gates.</p>
+        <EmptyState message="No matching gates." />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredGates.map((gate) => {
@@ -943,9 +933,7 @@ function ViolationTable({
       <CardContent>
         <div className="space-y-6">
           {data.violations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No violations found.
-            </p>
+            <EmptyState message="No violations found." />
           ) : (
             <div className="space-y-4">
               <TableSearch
@@ -955,9 +943,7 @@ function ViolationTable({
                 value={search}
               />
               {filteredViolations.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No matching violations.
-                </p>
+                <EmptyState message="No matching violations." />
               ) : (
                 <Table>
                   <TableHeader>
@@ -1008,7 +994,7 @@ function ViolationTable({
                                           dashboardApi.confirmViolation(
                                             violation.id,
                                           ),
-                                        'Violation confirmed and fine created.',
+                                        'Violation confirmed.',
                                       )
                                     }
                                   >

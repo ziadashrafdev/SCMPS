@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { dashboardApi } from './api';
+import { EmptyState } from './empty-state';
 import { violationTypes } from './types';
 import type { DashboardData, ParkingZone, Vehicle } from './types';
 import { Button } from '@/components/ui/button';
@@ -71,10 +72,10 @@ function ZoneField({
         </SelectContent>
       </Select>
       {zones.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No parking zones are available. Ask a parking administrator to create
-          a zone before recording violations or issuing visitor permits.
-        </p>
+        <EmptyState
+          size="compact"
+          message="No parking zones are available. Ask a parking administrator to create a zone before recording violations or issuing visitor permits."
+        />
       )}
     </Field>
   );
@@ -231,9 +232,10 @@ function CampusMemberActions({
         </CardHeader>
         <CardContent>
           {data.vehicles.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Register a vehicle before requesting a permit.
-            </p>
+            <EmptyState
+              size="compact"
+              message="Register a vehicle before requesting a permit."
+            />
           ) : (
             <form className="grid gap-4" onSubmit={requestPermit}>
               <VehicleField
@@ -369,9 +371,10 @@ function SecurityOfficerActions({
         </CardHeader>
         <CardContent>
           {data.vehicles.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No vehicles are available to associate with a violation.
-            </p>
+            <EmptyState
+              size="compact"
+              message="No vehicles are available to associate with a violation."
+            />
           ) : (
             <form className="grid gap-4" onSubmit={recordViolation}>
               <VehicleField
