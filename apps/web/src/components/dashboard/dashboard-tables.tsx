@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { Search } from 'lucide-react';
 
 import { dashboardApi } from './api';
+import { violationTypes } from './types';
 import type {
   DashboardData,
   DashboardSection,
@@ -40,6 +42,46 @@ type DashboardTablesProps = {
   section: DashboardSection;
 };
 
+function matchesSearch(search: string, values: Array<string | null | undefined>) {
+  const query = search.trim().toLocaleLowerCase();
+  return (
+    !query ||
+    values
+      .filter((value): value is string => value !== null && value !== undefined)
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(query)
+  );
+}
+
+function TableSearch({
+  label,
+  onChange,
+  placeholder,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  value: string;
+}) {
+  return (
+    <div className="relative w-full max-w-sm">
+      <Search
+        aria-hidden="true"
+        className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        aria-label={label}
+        className="ps-9"
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
 function StatusBadge({ status }: { status: string }) {
   const variant =
     status === 'PENDING' || status === 'AVAILABLE'
@@ -68,6 +110,15 @@ function VehicleTable({ data }: { data: DashboardData }) {
   const [vehicleDetails, setVehicleDetails] = useState<Vehicle | null>(null);
   const [loadingVehicleId, setLoadingVehicleId] = useState<string | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const filteredVehicles = data.vehicles.filter((vehicle) =>
+    matchesSearch(search, [
+      vehicle.plateNumber,
+      vehicle.make,
+      vehicle.model,
+      vehicle.color,
+    ]),
+  );
 
   async function showVehicleDetails(vehicleId: string) {
     if (vehicleDetails?.id === vehicleId) {
@@ -105,40 +156,54 @@ function VehicleTable({ data }: { data: DashboardData }) {
         {data.vehicles.length === 0 ? (
           <p className="text-sm text-muted-foreground">No vehicles found.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>License plate</TableHead>
-                <TableHead>Vehicle</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.vehicles.map((vehicle) => (
-                <TableRow key={vehicle.id}>
-                  <TableCell className="font-medium">
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="h-auto p-0"
-                      aria-controls="vehicle-details"
-                      aria-expanded={vehicleDetails?.id === vehicle.id}
-                      disabled={loadingVehicleId !== null}
-                      onClick={() => void showVehicleDetails(vehicle.id)}
-                    >
-                      {loadingVehicleId === vehicle.id
-                        ? 'Loading...'
-                        : vehicle.plateNumber}
-                    </Button>
-                  </TableCell>
-                  <TableCell>
-                    {[vehicle.make, vehicle.model, vehicle.color]
-                      .filter(Boolean)
-                      .join(' ') || '—'}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <div className="space-y-4">
+            <TableSearch
+              label="Search vehicles"
+              onChange={setSearch}
+              placeholder="Search by plate, make, model, or color"
+              value={search}
+            />
+            {filteredVehicles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No matching vehicles.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>License plate</TableHead>
+                    <TableHead>Vehicle</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredVehicles.map((vehicle) => (
+                    <TableRow key={vehicle.id}>
+                      <TableCell className="font-medium">
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="h-auto p-0"
+                          aria-controls="vehicle-details"
+                          aria-expanded={vehicleDetails?.id === vehicle.id}
+                          disabled={loadingVehicleId !== null}
+                          onClick={() => void showVehicleDetails(vehicle.id)}
+                        >
+                          {loadingVehicleId === vehicle.id
+                            ? 'Loading...'
+                            : vehicle.plateNumber}
+                        </Button>
+                      </TableCell>
+                      <TableCell>
+                        {[vehicle.make, vehicle.model, vehicle.color]
+                          .filter(Boolean)
+                          .join(' ') || '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         )}
         {detailsError && (
           <p className="mt-4 text-sm text-destructive" role="alert">
@@ -188,6 +253,19 @@ function VehicleTable({ data }: { data: DashboardData }) {
 }
 
 function PermitTable({ data }: { data: DashboardData }) {
+  const [search, setSearch] = useState('');
+  const filteredPermits = data.permits.filter(
+    ({ permit, plateNumber, zoneName, visitorName }) =>
+      matchesSearch(search, [
+        plateNumber,
+        zoneName,
+        visitorName,
+        permit.permitType,
+        permit.status,
+        permit.expiryDate,
+      ]),
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -198,30 +276,56 @@ function PermitTable({ data }: { data: DashboardData }) {
         {data.permits.length === 0 ? (
           <p className="text-sm text-muted-foreground">No permits found.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>License plate</TableHead>
-                <TableHead>Coverage</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Expires</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.permits.map(({ permit, plateNumber, zoneName }) => (
-                <TableRow key={permit.id}>
-                  <TableCell className="font-medium">{plateNumber}</TableCell>
-                  <TableCell>{zoneName ?? 'Campus-wide'}</TableCell>
-                  <TableCell>{permit.permitType.toLowerCase()}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={permit.status} />
-                  </TableCell>
-                  <TableCell>{formatDate(permit.expiryDate)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <div className="space-y-4">
+            <TableSearch
+              label="Search permits"
+              onChange={setSearch}
+              placeholder="Search by plate, visitor, zone, type, or status"
+              value={search}
+            />
+            {filteredPermits.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No matching permits.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>License plate</TableHead>
+                    <TableHead>Coverage</TableHead>
+                    <TableHead>Visitor</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Expires</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredPermits.map(
+                    ({ permit, plateNumber, zoneName, visitorName }) => (
+                      <TableRow key={permit.id}>
+                        <TableCell className="font-medium">
+                          {plateNumber}
+                        </TableCell>
+                        <TableCell>{zoneName ?? 'Campus-wide'}</TableCell>
+                        <TableCell>
+                          {permit.permitType === 'VISITOR'
+                            ? visitorName ?? '—'
+                            : '—'}
+                        </TableCell>
+                        <TableCell>
+                          {permit.permitType === 'VISITOR' ? 'Visitor' : 'Campus'}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={permit.status} />
+                        </TableCell>
+                        <TableCell>{formatDate(permit.expiryDate)}</TableCell>
+                      </TableRow>
+                    ),
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         )}
       </CardContent>
     </Card>
@@ -237,6 +341,16 @@ function PermitRequestTable({
     Record<string, string>
   >({});
   const [expiryDates, setExpiryDates] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState('');
+  const filteredRequests = data.requests.filter((request) =>
+    matchesSearch(search, [
+      request.requesterName,
+      request.plateNumber,
+      request.status,
+      request.rejectionReason,
+      request.createdAt,
+    ]),
+  );
   const [minimumExpiryDate] = useState(() => {
     const date = new Date();
     date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
@@ -260,115 +374,127 @@ function PermitRequestTable({
             No permit requests found.
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {canReview && <TableHead>Requested by</TableHead>}
-                <TableHead>Vehicle</TableHead>
-                <TableHead>Submitted</TableHead>
-                <TableHead>Status</TableHead>
-                {canReview && <TableHead>Review</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.requests.map((request) => {
-                return (
-                  <TableRow key={request.id}>
-                    {canReview && (
-                      <TableCell>
-                        {request.requesterName ?? 'Deleted user'}
-                      </TableCell>
-                    )}
-                    <TableCell>{request.plateNumber}</TableCell>
-                    <TableCell>{formatDate(request.createdAt)}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={request.status} />
-                      {request.rejectionReason && (
-                        <p className="mt-1 whitespace-normal text-xs text-muted-foreground">
-                          {request.rejectionReason}
-                        </p>
+          <div className="space-y-4">
+            <TableSearch
+              label="Search permit requests"
+              onChange={setSearch}
+              placeholder="Search by requester, plate, status, or reason"
+              value={search}
+            />
+            {filteredRequests.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No matching permit requests.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {canReview && <TableHead>Requested by</TableHead>}
+                    <TableHead>Vehicle</TableHead>
+                    <TableHead>Submitted</TableHead>
+                    <TableHead>Status</TableHead>
+                    {canReview && <TableHead>Review</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredRequests.map((request) => (
+                    <TableRow key={request.id}>
+                      {canReview && (
+                        <TableCell>
+                          {request.requesterName ?? 'Deleted user'}
+                        </TableCell>
                       )}
-                    </TableCell>
-                    {canReview && (
+                      <TableCell>{request.plateNumber}</TableCell>
+                      <TableCell>{formatDate(request.createdAt)}</TableCell>
                       <TableCell>
-                        {request.status === 'PENDING' ? (
-                          <div className="flex min-w-56 flex-col gap-2">
-                            <Input
-                              aria-label={`Permit expiry date for request ${request.id}`}
-                              type="date"
-                              required
-                              min={minimumExpiryDate}
-                              value={expiryDates[request.id] ?? ''}
-                              disabled={disabled}
-                              onChange={(event) =>
-                                setExpiryDates((current) => ({
-                                  ...current,
-                                  [request.id]: event.target.value,
-                                }))
-                              }
-                            />
-                            <Button
-                              size="sm"
-                              disabled={disabled || !expiryDates[request.id]}
-                              onClick={() =>
-                                void runAction(
-                                  () =>
-                                    dashboardApi.approvePermitRequest(
-                                      request.id,
-                                      new Date(
-                                        `${expiryDates[request.id]}T23:59:59.999`,
-                                      ).toISOString(),
-                                    ),
-                                  'Permit request approved.',
-                                )
-                              }
-                            >
-                              Approve
-                            </Button>
-                            <Input
-                              aria-label={`Rejection reason for request ${request.id}`}
-                              value={rejectionReasons[request.id] ?? ''}
-                              maxLength={1000}
-                              placeholder="Reason for rejection"
-                              disabled={disabled}
-                              onChange={(event) =>
-                                setRejectionReasons((current) => ({
-                                  ...current,
-                                  [request.id]: event.target.value,
-                                }))
-                              }
-                            />
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={
-                                disabled ||
-                                !rejectionReasons[request.id]?.trim()
-                              }
-                              onClick={() =>
-                                void runAction(
-                                  () =>
-                                    dashboardApi.rejectPermitRequest(
-                                      request.id,
-                                      rejectionReasons[request.id].trim(),
-                                    ),
-                                  'Permit request rejected.',
-                                )
-                              }
-                            >
-                              Reject
-                            </Button>
-                          </div>
-                        ) : (
-                          '—'
+                        <StatusBadge status={request.status} />
+                        {request.rejectionReason && (
+                          <p className="mt-1 whitespace-normal text-xs text-muted-foreground">
+                            {request.rejectionReason}
+                          </p>
                         )}
                       </TableCell>
-                    )}
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                      {canReview && (
+                        <TableCell>
+                          {request.status === 'PENDING' ? (
+                            <div className="flex min-w-56 flex-col gap-2">
+                              <Input
+                                aria-label={`Permit expiry date for request ${request.id}`}
+                                type="date"
+                                required
+                                min={minimumExpiryDate}
+                                value={expiryDates[request.id] ?? ''}
+                                disabled={disabled}
+                                onChange={(event) =>
+                                  setExpiryDates((current) => ({
+                                    ...current,
+                                    [request.id]: event.target.value,
+                                  }))
+                                }
+                              />
+                              <Button
+                                size="sm"
+                                disabled={disabled || !expiryDates[request.id]}
+                                onClick={() =>
+                                  void runAction(
+                                    () =>
+                                      dashboardApi.approvePermitRequest(
+                                        request.id,
+                                        new Date(
+                                          `${expiryDates[request.id]}T23:59:59.999`,
+                                        ).toISOString(),
+                                      ),
+                                    'Permit request approved.',
+                                  )
+                                }
+                              >
+                                Approve
+                              </Button>
+                              <Input
+                                aria-label={`Rejection reason for request ${request.id}`}
+                                value={rejectionReasons[request.id] ?? ''}
+                                maxLength={1000}
+                                placeholder="Reason for rejection"
+                                disabled={disabled}
+                                onChange={(event) =>
+                                  setRejectionReasons((current) => ({
+                                    ...current,
+                                    [request.id]: event.target.value,
+                                  }))
+                                }
+                              />
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={
+                                  disabled ||
+                                  !rejectionReasons[request.id]?.trim()
+                                }
+                                onClick={() =>
+                                  void runAction(
+                                    () =>
+                                      dashboardApi.rejectPermitRequest(
+                                        request.id,
+                                        rejectionReasons[request.id].trim(),
+                                      ),
+                                    'Permit request rejected.',
+                                  )
+                                }
+                              >
+                                Reject
+                              </Button>
+                            </div>
+                          ) : (
+                            '—'
+                          )}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         )}
       </CardContent>
     </Card>
@@ -394,6 +520,16 @@ function ParkingSpaceTable({
   const [zoneCapacity, setZoneCapacity] = useState('20');
   const [selectedZoneId, setSelectedZoneId] = useState(data.zones[0]?.id ?? '');
   const [spaceNumber, setSpaceNumber] = useState('');
+  const [search, setSearch] = useState('');
+  const filteredZones = data.zones.filter(
+    (zone) =>
+      matchesSearch(search, [zone.name, zone.description]) ||
+      data.spaces.some(
+        (space) =>
+          space.zoneId === zone.id &&
+          matchesSearch(search, [space.spaceNumber, space.status]),
+      ),
+  );
 
   return (
     <div className="space-y-6">
@@ -488,85 +624,115 @@ function ParkingSpaceTable({
         </div>
       )}
 
-      {data.zones.map((zone) => {
-        const spaces = data.spaces.filter((space) => space.zoneId === zone.id);
-        const occupied = spaces.filter(
-          (space) => space.status === 'OCCUPIED',
-        ).length;
-        return (
-          <Card key={zone.id}>
-            <CardHeader>
-              <CardTitle>{zone.name}</CardTitle>
-              <CardDescription>
-                {occupied} occupied / {spaces.length} spaces
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {canManage && (
-                <div className="mb-4 flex justify-end">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={disabled}
-                    onClick={() =>
-                      void runAction(
-                        () => dashboardApi.deleteZone(zone.id),
-                        `Zone ${zone.name} deleted.`,
-                      )
-                    }
-                  >
-                    Delete zone
-                  </Button>
-                </div>
-              )}
-              {spaces.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No parking spaces in this zone.
-                </p>
-              ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
-                  {spaces.map((space) => {
-                    const nextStatus =
-                      space.status === 'AVAILABLE' ? 'OCCUPIED' : 'AVAILABLE';
-                    const occupiedSpace = space.status === 'OCCUPIED';
-                    return (
-                      <button
-                        key={space.id}
-                        type="button"
-                        disabled={!canUpdate}
-                        aria-disabled={disabled || !canUpdate}
-                        onClick={() => {
-                          if (disabled || !canUpdate) return;
-                          void runAction(
-                            () =>
-                              dashboardApi.updateOccupancy(
-                                space.id,
-                                nextStatus,
-                              ),
-                            `Space ${space.spaceNumber} marked ${nextStatus.toLowerCase()}.`,
-                          );
-                        }}
-                        className={`rounded-xl border p-4 text-center transition ${
-                          occupiedSpace
-                            ? 'border-red-300 bg-red-50 text-red-900'
-                            : 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                        } ${canUpdate ? 'cursor-pointer hover:shadow-sm' : 'cursor-default'} ${disabled ? 'cursor-wait opacity-70' : ''}`}
-                      >
-                        <span className="block text-lg font-semibold">
-                          {space.spaceNumber}
-                        </span>
-                        <span className="mt-1 block text-xs font-medium uppercase">
-                          {occupiedSpace ? 'Occupied' : 'Available'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
+      {data.zones.length > 0 && (
+        <TableSearch
+          label="Search parking zones and spaces"
+          onChange={setSearch}
+          placeholder="Search by zone, space number, or occupancy"
+          value={search}
+        />
+      )}
+      {data.zones.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No parking zones have been added yet.
+        </p>
+      ) : filteredZones.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No matching parking zones or spaces.
+        </p>
+      ) : (
+        filteredZones.map((zone) => {
+          const allSpaces = data.spaces.filter(
+            (space) => space.zoneId === zone.id,
+          );
+          const zoneMatches = matchesSearch(search, [
+            zone.name,
+            zone.description,
+          ]);
+          const spaces =
+            zoneMatches || !search.trim()
+              ? allSpaces
+              : allSpaces.filter((space) =>
+                  matchesSearch(search, [space.spaceNumber, space.status]),
+                );
+          const occupied = allSpaces.filter(
+            (space) => space.status === 'OCCUPIED',
+          ).length;
+          return (
+            <Card key={zone.id}>
+              <CardHeader>
+                <CardTitle>{zone.name}</CardTitle>
+                <CardDescription>
+                  {occupied} occupied / {allSpaces.length} spaces
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {canManage && (
+                  <div className="mb-4 flex justify-end">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={disabled}
+                      onClick={() =>
+                        void runAction(
+                          () => dashboardApi.deleteZone(zone.id),
+                          `Zone ${zone.name} deleted.`,
+                        )
+                      }
+                    >
+                      Delete zone
+                    </Button>
+                  </div>
+                )}
+                {spaces.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No parking spaces in this zone.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
+                    {spaces.map((space) => {
+                      const nextStatus =
+                        space.status === 'AVAILABLE' ? 'OCCUPIED' : 'AVAILABLE';
+                      const occupiedSpace = space.status === 'OCCUPIED';
+                      return (
+                        <button
+                          key={space.id}
+                          type="button"
+                          disabled={!canUpdate}
+                          aria-disabled={disabled || !canUpdate}
+                          onClick={() => {
+                            if (disabled || !canUpdate) return;
+                            void runAction(
+                              () =>
+                                dashboardApi.updateOccupancy(
+                                  space.id,
+                                  nextStatus,
+                                ),
+                              `Space ${space.spaceNumber} marked ${nextStatus.toLowerCase()}.`,
+                            );
+                          }}
+                          className={`rounded-xl border p-4 text-center transition ${
+                            occupiedSpace
+                              ? 'border-red-300 bg-red-50 text-red-900'
+                              : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                          } ${canUpdate ? 'cursor-pointer hover:shadow-sm' : 'cursor-default'} ${disabled ? 'cursor-wait opacity-70' : ''}`}
+                        >
+                          <span className="block text-lg font-semibold">
+                            {space.spaceNumber}
+                          </span>
+                          <span className="mt-1 block text-xs font-medium uppercase">
+                            {occupiedSpace ? 'Occupied' : 'Available'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })
+      )}
     </div>
   );
 }
@@ -584,6 +750,16 @@ function GateTable({
   const [gateName, setGateName] = useState('');
   const [gateLocation, setGateLocation] = useState('');
   const [gateZoneId, setGateZoneId] = useState(data.zones[0]?.id ?? '');
+  const [search, setSearch] = useState('');
+  const filteredGates = data.gates.filter((gate) => {
+    const zoneName = data.zones.find((zone) => zone.id === gate.zoneId)?.name;
+    return matchesSearch(search, [
+      gate.name,
+      gate.location,
+      gate.status,
+      zoneName,
+    ]);
+  });
 
   return (
     <div className="space-y-6">
@@ -644,15 +820,25 @@ function GateTable({
         </Card>
       )}
 
+      {data.gates.length > 0 && (
+        <TableSearch
+          label="Search gates"
+          onChange={setSearch}
+          placeholder="Search by gate, location, zone, or status"
+          value={search}
+        />
+      )}
       {data.gates.length === 0 ? (
         <Card>
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">No gates found.</p>
           </CardContent>
         </Card>
+      ) : filteredGates.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No matching gates.</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {data.gates.map((gate) => {
+          {filteredGates.map((gate) => {
             const zone = data.zones.find((item) => item.id === gate.zoneId);
             const isOpen = gate.status === 'OPEN';
             return (
@@ -729,6 +915,19 @@ function ViolationTable({
   const [cancellationReasons, setCancellationReasons] = useState<
     Record<string, string>
   >({});
+  const [search, setSearch] = useState('');
+  const filteredViolations = data.violations.filter(
+    ({ violation, plateNumber, zoneName }) =>
+      matchesSearch(search, [
+        plateNumber,
+        zoneName,
+        violation.violationType,
+        violation.description,
+        violation.status,
+        violation.cancellationReason,
+        violation.createdAt,
+      ]),
+  );
   const canReview =
     data.user.role === 'PARKING_ADMINISTRATOR' ||
     data.user.role === 'SYSTEM_ADMINISTRATOR';
@@ -742,103 +941,154 @@ function ViolationTable({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {data.violations.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No violations found.
-          </p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Vehicle</TableHead>
-                <TableHead>Zone</TableHead>
-                <TableHead>Violation</TableHead>
-                <TableHead>Recorded</TableHead>
-                <TableHead>Status</TableHead>
-                {canReview && <TableHead>Review</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.violations.map(({ violation, plateNumber, zoneName }) => (
-                <TableRow key={violation.id}>
-                  <TableCell className="font-medium">{plateNumber}</TableCell>
-                  <TableCell>{zoneName}</TableCell>
-                  <TableCell className="min-w-48 whitespace-normal">
-                    <p>{violation.violationType}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {violation.description}
-                    </p>
-                  </TableCell>
-                  <TableCell>{formatDate(violation.createdAt)}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={violation.status} />
-                    {violation.cancellationReason && (
-                      <p className="mt-1 whitespace-normal text-xs text-muted-foreground">
-                        {violation.cancellationReason}
-                      </p>
+        <div className="space-y-6">
+          {data.violations.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No violations found.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              <TableSearch
+                label="Search violations"
+                onChange={setSearch}
+                placeholder="Search by plate, zone, type, description, or status"
+                value={search}
+              />
+              {filteredViolations.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No matching violations.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Vehicle</TableHead>
+                      <TableHead>Zone</TableHead>
+                      <TableHead>Violation</TableHead>
+                      <TableHead>Recorded</TableHead>
+                      <TableHead>Status</TableHead>
+                      {canReview && <TableHead>Review</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredViolations.map(
+                      ({ violation, plateNumber, zoneName }) => (
+                        <TableRow key={violation.id}>
+                          <TableCell className="font-medium">
+                            {plateNumber}
+                          </TableCell>
+                          <TableCell>{zoneName}</TableCell>
+                          <TableCell className="min-w-48 whitespace-normal">
+                            <p>{violation.violationType}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {violation.description}
+                            </p>
+                          </TableCell>
+                          <TableCell>
+                            {formatDate(violation.createdAt)}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge status={violation.status} />
+                            {violation.cancellationReason && (
+                              <p className="mt-1 whitespace-normal text-xs text-muted-foreground">
+                                {violation.cancellationReason}
+                              </p>
+                            )}
+                          </TableCell>
+                          {canReview && (
+                            <TableCell>
+                              {violation.status === 'PENDING' ? (
+                                <div className="flex min-w-56 flex-col gap-2">
+                                  <Button
+                                    size="sm"
+                                    disabled={disabled}
+                                    onClick={() =>
+                                      void runAction(
+                                        () =>
+                                          dashboardApi.confirmViolation(
+                                            violation.id,
+                                          ),
+                                        'Violation confirmed and fine created.',
+                                      )
+                                    }
+                                  >
+                                    Confirm
+                                  </Button>
+                                  <Input
+                                    aria-label={`Cancellation reason for violation ${violation.id}`}
+                                    value={
+                                      cancellationReasons[violation.id] ?? ''
+                                    }
+                                    maxLength={1000}
+                                    placeholder="Reason for cancellation"
+                                    disabled={disabled}
+                                    onChange={(event) =>
+                                      setCancellationReasons((current) => ({
+                                        ...current,
+                                        [violation.id]: event.target.value,
+                                      }))
+                                    }
+                                  />
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={
+                                      disabled ||
+                                      !cancellationReasons[
+                                        violation.id
+                                      ]?.trim()
+                                    }
+                                    onClick={() =>
+                                      void runAction(
+                                        () =>
+                                          dashboardApi.cancelViolation(
+                                            violation.id,
+                                            cancellationReasons[
+                                              violation.id
+                                            ].trim(),
+                                          ),
+                                        'Violation cancelled.',
+                                      )
+                                    }
+                                  >
+                                    Cancel violation
+                                  </Button>
+                                </div>
+                              ) : (
+                                '—'
+                              )}
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ),
                     )}
-                  </TableCell>
-                  {canReview && (
-                    <TableCell>
-                      {violation.status === 'PENDING' ? (
-                        <div className="flex min-w-56 flex-col gap-2">
-                          <Button
-                            size="sm"
-                            disabled={disabled}
-                            onClick={() =>
-                              void runAction(
-                                () =>
-                                  dashboardApi.confirmViolation(violation.id),
-                                'Violation confirmed and fine created.',
-                              )
-                            }
-                          >
-                            Confirm
-                          </Button>
-                          <Input
-                            aria-label={`Cancellation reason for violation ${violation.id}`}
-                            value={cancellationReasons[violation.id] ?? ''}
-                            maxLength={1000}
-                            placeholder="Reason for cancellation"
-                            disabled={disabled}
-                            onChange={(event) =>
-                              setCancellationReasons((current) => ({
-                                ...current,
-                                [violation.id]: event.target.value,
-                              }))
-                            }
-                          />
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={
-                              disabled ||
-                              !cancellationReasons[violation.id]?.trim()
-                            }
-                            onClick={() =>
-                              void runAction(
-                                () =>
-                                  dashboardApi.cancelViolation(
-                                    violation.id,
-                                    cancellationReasons[violation.id].trim(),
-                                  ),
-                                'Violation cancelled.',
-                              )
-                            }
-                          >
-                            Cancel violation
-                          </Button>
-                        </div>
-                      ) : (
-                        '—'
-                      )}
-                    </TableCell>
-                  )}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+          )}
+          <div>
+            <h3 className="mb-2 text-sm font-medium">
+              Violation types and fines
+            </h3>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Fine</TableHead>
+                  <TableHead>Violation Type</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+              </TableHeader>
+              <TableBody>
+                {violationTypes.map(({ name, fine }) => (
+                  <TableRow key={name}>
+                    <TableCell>{fine}</TableCell>
+                    <TableCell>{name}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

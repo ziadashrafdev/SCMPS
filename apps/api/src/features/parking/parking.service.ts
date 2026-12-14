@@ -6,7 +6,7 @@ import {
   type AuthenticatedUser,
 } from '@scmps/database';
 import { requireRole } from '@scmps/database';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 
 import type {
   ParkingSpace,
@@ -124,11 +124,54 @@ export async function deleteZone(
   zoneId: string,
 ): Promise<void> {
   requireParkingAdministrator(actor);
-  const [result] = await db
-    .delete(schema.parkingZones)
-    .where(eq(schema.parkingZones.id, zoneId))
-    .returning({ id: schema.parkingZones.id });
-  if (!result) throw new DomainError('Parking zone not found.', 404);
+  await db.transaction(async (tx) => {
+    const zones = await tx
+      .select({ id: schema.parkingZones.id })
+      .from(schema.parkingZones)
+      .where(eq(schema.parkingZones.id, zoneId))
+      .for('update')
+      .limit(1);
+    if (zones.length === 0)
+      throw new DomainError('Parking zone not found.', 404);
+
+    const permitRequests = await tx
+      .select({ id: schema.permitRequests.id })
+      .from(schema.permitRequests)
+      .where(eq(schema.permitRequests.zoneId, zoneId));
+    const permitRequestIds = permitRequests.map(({ id }) => id);
+    if (permitRequestIds.length > 0) {
+      await tx
+        .delete(schema.parkingPermits)
+        .where(inArray(schema.parkingPermits.requestId, permitRequestIds));
+    }
+    await tx
+      .delete(schema.parkingPermits)
+      .where(eq(schema.parkingPermits.zoneId, zoneId));
+    await tx
+      .delete(schema.permitRequests)
+      .where(eq(schema.permitRequests.zoneId, zoneId));
+    await tx
+      .delete(schema.gates)
+      .where(eq(schema.gates.zoneId, zoneId));
+
+    const violations = await tx
+      .select({ id: schema.violations.id })
+      .from(schema.violations)
+      .where(eq(schema.violations.zoneId, zoneId));
+    const violationIds = violations.map(({ id }) => id);
+    if (violationIds.length > 0) {
+      await tx
+        .delete(schema.fines)
+        .where(inArray(schema.fines.violationId, violationIds));
+    }
+    await tx
+      .delete(schema.violations)
+      .where(eq(schema.violations.zoneId, zoneId));
+
+    await tx
+      .delete(schema.parkingZones)
+      .where(eq(schema.parkingZones.id, zoneId));
+  });
 }
 
 export async function listGates(): Promise<Gate[]> {

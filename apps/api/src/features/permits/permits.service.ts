@@ -28,6 +28,7 @@ export async function listPermits(
       permit: schema.parkingPermits,
       plateNumber: schema.vehicles.plateNumber,
       zoneName: schema.parkingZones.name,
+      visitorName: schema.visitors.name,
     })
     .from(schema.parkingPermits)
     .innerJoin(
@@ -37,6 +38,10 @@ export async function listPermits(
     .leftJoin(
       schema.parkingZones,
       eq(schema.parkingPermits.zoneId, schema.parkingZones.id),
+    )
+    .leftJoin(
+      schema.visitors,
+      eq(schema.parkingPermits.visitorId, schema.visitors.id),
     )
     .where(
       actor.role === 'CAMPUS_MEMBER'

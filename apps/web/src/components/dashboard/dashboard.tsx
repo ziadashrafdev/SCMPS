@@ -265,7 +265,7 @@ export function Dashboard({ section }: { section: DashboardSection }) {
         try {
           setData(await fetchDashboardData());
         } catch (refreshError) {
-          setError(
+          toast.error(
             `The change was saved, but the dashboard could not refresh: ${
               refreshError instanceof Error
                 ? refreshError.message
@@ -275,7 +275,7 @@ export function Dashboard({ section }: { section: DashboardSection }) {
         }
         return true;
       } catch (actionError) {
-        setError(
+        toast.error(
           actionError instanceof Error
             ? actionError.message
             : 'The requested action could not be completed.',
@@ -300,7 +300,7 @@ export function Dashboard({ section }: { section: DashboardSection }) {
       router.replace('/login');
       router.refresh();
     } catch (signOutError) {
-      setError(
+      toast.error(
         signOutError instanceof Error
           ? signOutError.message
           : 'Unable to sign out.',
@@ -424,12 +424,6 @@ export function Dashboard({ section }: { section: DashboardSection }) {
               </div>
             </header>
 
-            {error && (
-              <Alert variant='destructive'>
-                <AlertTitle>Something went wrong</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
             {section === 'overview' && (
               <div className='space-y-6'>
                 <section

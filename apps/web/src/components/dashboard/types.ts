@@ -95,6 +95,7 @@ export type PermitWithDetails = {
   permit: ParkingPermit;
   plateNumber: string;
   zoneName: string | null;
+  visitorName: string | null;
 };
 
 export type Violation = {
@@ -107,6 +108,12 @@ export type Violation = {
   cancellationReason: string | null;
   createdAt: string;
 };
+
+export const violationTypes = [
+  { name: 'No Permit', fine: '200 EGP' },
+  { name: 'Wrong Zone', fine: 'Not specified' },
+  { name: 'Blocking a Road', fine: 'Not specified' },
+] as const;
 
 export type ViolationWithDetails = {
   violation: Violation;

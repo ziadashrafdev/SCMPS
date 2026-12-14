@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { dashboardApi } from './api';
+import { violationTypes } from './types';
 import type { DashboardData, ParkingZone, Vehicle } from './types';
 import { Button } from '@/components/ui/button';
 import {
@@ -69,6 +70,12 @@ function ZoneField({
           ))}
         </SelectContent>
       </Select>
+      {zones.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No parking zones are available. Ask a parking administrator to create
+          a zone before recording violations or issuing visitor permits.
+        </p>
+      )}
     </Field>
   );
 }
@@ -252,9 +259,14 @@ function SecurityOfficerActions({
   disabled,
   runAction,
 }: RoleActionsProps) {
-  const [permitZoneId, setPermitZoneId] = useState('');
+  const [permitZoneId, setPermitZoneId] = useState(
+    data.zones[0]?.id ?? '',
+  );
   const [violationVehicleId, setViolationVehicleId] = useState('');
-  const [violationZoneId, setViolationZoneId] = useState('');
+  const [violationZoneId, setViolationZoneId] = useState(
+    data.zones[0]?.id ?? '',
+  );
+  const [violationType, setViolationType] = useState('');
 
   async function issueVisitorPermit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -271,7 +283,7 @@ function SecurityOfficerActions({
     );
     if (saved) {
       form.reset();
-      setPermitZoneId('');
+      setPermitZoneId(data.zones[0]?.id ?? '');
     }
   }
 
@@ -284,7 +296,7 @@ function SecurityOfficerActions({
         dashboardApi.createViolation({
           vehicleId: violationVehicleId,
           zoneId: violationZoneId,
-          violationType: String(values.get('violationType') ?? '').trim(),
+          violationType,
           description: String(values.get('description') ?? '').trim(),
         }),
       'Violation recorded for review.',
@@ -292,7 +304,8 @@ function SecurityOfficerActions({
     if (saved) {
       form.reset();
       setViolationVehicleId('');
-      setViolationZoneId('');
+      setViolationZoneId(data.zones[0]?.id ?? '');
+      setViolationType('');
     }
   }
 
@@ -377,13 +390,22 @@ function SecurityOfficerActions({
               />
               <Field>
                 <FieldLabel htmlFor="violation-type">Violation type</FieldLabel>
-                <Input
-                  id="violation-type"
-                  name="violationType"
-                  required
-                  maxLength={120}
+                <Select
+                  value={violationType || null}
+                  onValueChange={(value) => setViolationType(value ?? '')}
                   disabled={disabled}
-                />
+                >
+                  <SelectTrigger id="violation-type" className="w-full">
+                    <SelectValue placeholder="Select a violation type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {violationTypes.map(({ name }) => (
+                      <SelectItem key={name} value={name}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </Field>
               <Field>
                 <FieldLabel htmlFor="violation-description">
@@ -399,7 +421,10 @@ function SecurityOfficerActions({
               </Field>
               <Button
                 disabled={
-                  disabled || !violationVehicleId || !violationZoneId
+                  disabled ||
+                  !violationVehicleId ||
+                  !violationZoneId ||
+                  !violationType
                 }
                 type="submit"
               >

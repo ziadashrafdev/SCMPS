@@ -29,4 +29,5 @@ export type PermitWithDetails = {
   permit: typeof schema.parkingPermits.$inferSelect;
   plateNumber: string;
   zoneName: string | null;
+  visitorName: string | null;
 };

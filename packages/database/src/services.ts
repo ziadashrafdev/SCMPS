@@ -253,7 +253,7 @@ export async function registerVisitorAndIssuePermit(
         .returning();
     }
 
-    const dates = createVisitorPermitDates();
+    const dates = createVisitorPermitDates(visitor.createdAt);
     const [permit] = await tx
       .insert(parkingPermits)
       .values({
@@ -265,6 +265,7 @@ export async function registerVisitorAndIssuePermit(
         issuedByUserId: actor.id,
         startDate: dates.startDate,
         expiryDate: dates.expiryDate,
+        createdAt: dates.startDate,
       })
       .returning();
     return { visitor, vehicle, permit };
@@ -293,7 +294,7 @@ export async function confirmViolation(
       .limit(1);
     if (!policy)
       throw new DomainError(
-        'No fine policy exists for this violation type.',
+        'No fine amount is specified for this violation type.',
         409,
       );
 

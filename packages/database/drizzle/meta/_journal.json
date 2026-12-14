@@ -43,6 +43,13 @@
       "when": 1797195458354,
       "tag": "0005_numerous_lethal_legion",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797257820000,
+      "tag": "0006_seed_violation_fines",
+      "breakpoints": true
     }
   ]
 }

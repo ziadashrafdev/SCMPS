@@ -145,7 +145,14 @@ export function UserManagement({
 
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const filteredUsers = users.filter((user) =>
-    [user.name, user.email, user.universityId ?? '']
+    [
+      user.name,
+      user.email,
+      user.universityId ?? '',
+      user.role,
+      isEnabled(user) ? 'active enabled' : 'disabled inactive',
+      user.createdAt,
+    ]
       .join(' ')
       .toLocaleLowerCase()
       .includes(normalizedSearch),
