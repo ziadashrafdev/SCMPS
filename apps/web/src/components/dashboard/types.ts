@@ -111,8 +111,8 @@ export type Violation = {
 
 export const violationTypes = [
   { name: 'No Permit', fine: '200 EGP' },
-  { name: 'Wrong Zone', fine: 'Not specified' },
-  { name: 'Blocking a Road', fine: 'Not specified' },
+  { name: 'Wrong Zone', fine: '100 EGP' },
+  { name: 'Blocking a Road', fine: '300 EGP' },
 ] as const;
 
 export type ViolationWithDetails = {

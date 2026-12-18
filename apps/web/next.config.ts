@@ -17,6 +17,7 @@ if (!apiUrl) {
 
 const nextConfig: NextConfig = {
   /* config options here */
+  devIndicators: false,
   env: {
     NEXT_PUBLIC_API_URL: apiUrl,
   },

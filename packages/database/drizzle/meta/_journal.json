@@ -50,6 +50,13 @@
       "when": 1797257820000,
       "tag": "0006_seed_violation_fines",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797618630337,
+      "tag": "0007_update_violation_fines",
+      "breakpoints": true
     }
   ]
 }
