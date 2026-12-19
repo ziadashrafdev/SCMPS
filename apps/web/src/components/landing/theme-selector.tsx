@@ -28,7 +28,7 @@ export function ThemeSelector() {
         if (value) setTheme(value);
       }}
     >
-      <SelectTrigger aria-label="Color theme" className="landing-theme-trigger">
+      <SelectTrigger aria-label="Color theme" className="landing-theme-trigger w-30!">
         <SelectValue>
           {selectedTheme === "light" ? (
             <>
