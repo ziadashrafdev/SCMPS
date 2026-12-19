@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 
 import { authenticateAction } from './auth-actions';
 import type { AuthField, AuthFormState, AuthMode } from './auth-form.types';
+import AuthSahders from './auth-shaders';
 
 type AuthFormProps = {
   mode: AuthMode;
@@ -43,8 +44,9 @@ export function AuthForm({ mode }: AuthFormProps) {
   const accountLink = isRegister ? '/login' : '/register';
 
   return (
-    <main className='flex min-h-svh items-center justify-center p-4'>
-      <Card className='w-full max-w-md'>
+    <main className='flex min-h-svh items-center justify-center p-4 relative z-0 bg-linear-to-br from-background to-card'>
+      <AuthSahders />
+      <Card className='w-full max-w-md bg-card/50 backdrop-blur-3xl'>
         <CardHeader>
           <CardTitle>{isRegister ? 'Create an account' : 'Sign in'}</CardTitle>
           <CardDescription>
