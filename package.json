@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
+    "db:reset": "npm run db:reset -w @scmps/database",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "test": "npm run test --workspaces --if-present"

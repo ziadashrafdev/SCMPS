@@ -353,7 +353,9 @@ function PermitRequestTable({
     date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
     return date.toISOString().slice(0, 10);
   });
-  const canReview = data.user.role === 'UNIVERSITY_MANAGEMENT';
+  const canReview =
+    data.user.role === 'PARKING_ADMINISTRATOR' ||
+    data.user.role === 'UNIVERSITY_MANAGEMENT';
 
   return (
     <Card>
@@ -651,6 +653,9 @@ function ParkingSpaceTable({
             <Card key={zone.id}>
               <CardHeader>
                 <CardTitle>{zone.name}</CardTitle>
+                {zone.description && (
+                  <CardDescription>{zone.description}</CardDescription>
+                )}
                 <CardDescription>
                   {occupied} occupied / {allSpaces.length} spaces
                 </CardDescription>
@@ -1092,6 +1097,7 @@ export function DashboardTables(props: DashboardTablesProps) {
       return <PermitTable data={props.data} />;
     case 'permit-requests':
       return props.data.user.role === 'CAMPUS_MEMBER' ||
+        props.data.user.role === 'PARKING_ADMINISTRATOR' ||
         props.data.user.role === 'UNIVERSITY_MANAGEMENT' ? (
         <PermitRequestTable {...props} />
       ) : null;

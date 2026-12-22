@@ -54,7 +54,11 @@ export async function listPermits(
 export async function listPermitRequests(
   actor: AuthenticatedUser,
 ): Promise<PermitRequestWithDetails[]> {
-  requireRole(actor, ['CAMPUS_MEMBER', 'UNIVERSITY_MANAGEMENT']);
+  requireRole(actor, [
+    'CAMPUS_MEMBER',
+    'PARKING_ADMINISTRATOR',
+    'UNIVERSITY_MANAGEMENT',
+  ]);
   const requests = await db
     .select({
       request: schema.permitRequests,

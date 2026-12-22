@@ -97,6 +97,7 @@ export function DashboardSidebar({
   const canViewRequests =
     data !== null &&
     (data.user.role === 'CAMPUS_MEMBER' ||
+      data.user.role === 'PARKING_ADMINISTRATOR' ||
       data.user.role === 'UNIVERSITY_MANAGEMENT');
   const hasActions =
     data !== null &&
@@ -147,7 +148,8 @@ export function DashboardSidebar({
             label: 'Permit requests',
             icon: ClipboardList,
             count:
-              data?.user.role === 'UNIVERSITY_MANAGEMENT'
+              data?.user.role === 'UNIVERSITY_MANAGEMENT' ||
+              data?.user.role === 'PARKING_ADMINISTRATOR'
                 ? pendingRequests
                 : undefined,
           },

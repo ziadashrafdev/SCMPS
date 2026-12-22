@@ -27,6 +27,22 @@ export function normalizePlateNumber(plateNumber: string): string {
     .replace(/[\s-]+/g, '');
 }
 
+export function isUniqueViolation(error: unknown): boolean {
+  let current = error;
+  const seen = new Set<object>();
+
+  while (typeof current === 'object' && current !== null) {
+    if (seen.has(current)) return false;
+    seen.add(current);
+
+    if ('code' in current && current.code === '23505') return true;
+    if (!('cause' in current)) return false;
+    current = current.cause;
+  }
+
+  return false;
+}
+
 export const VISITOR_PERMIT_DURATION_MS = 24 * 60 * 60 * 1000;
 
 export function createVisitorPermitDates(startDate = new Date()) {
@@ -59,35 +75,45 @@ export async function registerVehicle(
   if (!plateNumber)
     throw new DomainError('License plate number is required.', 400);
 
-  return db.transaction(async (tx) => {
-    await tx
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.id, actor.id))
-      .for('update')
-      .limit(1);
-    const [owned] = await tx
-      .select({ value: count() })
-      .from(vehicles)
-      .where(eq(vehicles.ownerUserId, actor.id));
-    if (Number(owned?.value ?? 0) >= 2) {
+  try {
+    return await db.transaction(async (tx) => {
+      await tx
+        .select({ id: user.id })
+        .from(user)
+        .where(eq(user.id, actor.id))
+        .for('update')
+        .limit(1);
+      const [owned] = await tx
+        .select({ value: count() })
+        .from(vehicles)
+        .where(eq(vehicles.ownerUserId, actor.id));
+      if (Number(owned?.value ?? 0) >= 2) {
+        throw new DomainError(
+          'A campus member cannot own more than two vehicles.',
+          409,
+        );
+      }
+      const [vehicle] = await tx
+        .insert(vehicles)
+        .values({
+          ownerUserId: actor.id,
+          plateNumber,
+          make: input.make?.trim() || null,
+          model: input.model?.trim() || null,
+          color: input.color?.trim() || null,
+        })
+        .returning();
+      return vehicle;
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
       throw new DomainError(
-        'A campus member cannot own more than two vehicles.',
+        'A vehicle with this license plate number already exists.',
         409,
       );
     }
-    const [vehicle] = await tx
-      .insert(vehicles)
-      .values({
-        ownerUserId: actor.id,
-        plateNumber,
-        make: input.make?.trim() || null,
-        model: input.model?.trim() || null,
-        color: input.color?.trim() || null,
-      })
-      .returning();
-    return vehicle;
-  });
+    throw error;
+  }
 }
 
 export async function submitPermitRequest(
@@ -124,7 +150,10 @@ export async function approvePermitRequest(
   requestId: string,
   expiryDate: string,
 ) {
-  requireRole(actor, ['UNIVERSITY_MANAGEMENT']);
+  requireRole(actor, [
+    'PARKING_ADMINISTRATOR',
+    'UNIVERSITY_MANAGEMENT',
+  ]);
   const now = new Date();
   const permitExpiryDate = createCampusPermitExpiryDate(expiryDate, now);
 
@@ -171,7 +200,10 @@ export async function rejectPermitRequest(
   requestId: string,
   rejectionReason: string,
 ) {
-  requireRole(actor, ['UNIVERSITY_MANAGEMENT']);
+  requireRole(actor, [
+    'PARKING_ADMINISTRATOR',
+    'UNIVERSITY_MANAGEMENT',
+  ]);
   if (!rejectionReason.trim())
     throw new DomainError('A rejection reason is required.', 400);
   return db.transaction(async (tx) => {

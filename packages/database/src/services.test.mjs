@@ -3,6 +3,7 @@ import { describe, expect, test } from '@jest/globals';
 import {
   createCampusPermitExpiryDate,
   createVisitorPermitDates,
+  isUniqueViolation,
   normalizePlateNumber,
   rejectPermitRequest,
 } from '../dist/services.js';
@@ -11,6 +12,16 @@ import { AuthorizationError, requireRole } from '../dist/authorization.js';
 describe('acceptance test unit coverage', () => {
   test('AT-17 normalizes a plate before it is checked', () => {
     expect(normalizePlateNumber(' abc- 123 ')).toBe('ABC123');
+  });
+
+  test('detects unique violations wrapped by Drizzle', () => {
+    expect(
+      isUniqueViolation({
+        cause: {
+          code: '23505',
+        },
+      }),
+    ).toBe(true);
   });
 
   test('AT-15 visitor permits expire 24 hours after issue', () => {
@@ -38,6 +49,22 @@ describe('acceptance test unit coverage', () => {
     const administrator = {
       id: 'management-1',
       role: 'UNIVERSITY_MANAGEMENT',
+      isActive: true,
+    };
+
+    await expect(
+      rejectPermitRequest(administrator, 'request-1', '   '),
+    ).rejects.toMatchObject({
+      name: 'DomainError',
+      message: 'A rejection reason is required.',
+      status: 400,
+    });
+  });
+
+  test('parking administrators can review permit requests', async () => {
+    const administrator = {
+      id: 'parking-admin-1',
+      role: 'PARKING_ADMINISTRATOR',
       isActive: true,
     };
 

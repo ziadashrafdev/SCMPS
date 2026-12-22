@@ -161,7 +161,9 @@ const sectionContent: Record<
 async function fetchDashboardData(): Promise<DashboardData> {
   const { user } = await dashboardApi.getCurrentUser();
   const canViewRequests =
-    user.role === 'CAMPUS_MEMBER' || user.role === 'UNIVERSITY_MANAGEMENT';
+    user.role === 'CAMPUS_MEMBER' ||
+    user.role === 'PARKING_ADMINISTRATOR' ||
+    user.role === 'UNIVERSITY_MANAGEMENT';
 
   const [
     zonesResult,
@@ -399,12 +401,19 @@ export function Dashboard({ section }: { section: DashboardSection }) {
   const closedGates = data.gates.filter(
     (gate) => gate.isActive && gate.status === 'CLOSED',
   ).length;
+  const pendingRequests = data.requests.filter(
+    (request) => request.status === 'PENDING',
+  ).length;
+  const pendingViolations = data.violations.filter(
+    (item) => item.violation.status === 'PENDING',
+  ).length;
   const pendingCount =
-    data.user.role === 'UNIVERSITY_MANAGEMENT' ||
-    data.user.role === 'CAMPUS_MEMBER'
-      ? data.requests.filter((request) => request.status === 'PENDING').length
-      : data.violations.filter((item) => item.violation.status === 'PENDING')
-          .length;
+    data.user.role === 'PARKING_ADMINISTRATOR'
+      ? pendingRequests + pendingViolations
+      : data.user.role === 'UNIVERSITY_MANAGEMENT' ||
+          data.user.role === 'CAMPUS_MEMBER'
+        ? pendingRequests
+        : pendingViolations;
 
   return (
     <TooltipProvider>

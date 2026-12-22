@@ -106,17 +106,52 @@ export async function createSpace(
   input: { spaceNumber: string },
 ): Promise<ParkingSpace> {
   requireParkingAdministrator(actor);
-  const [zone] = await db
-    .select({ id: schema.parkingZones.id })
-    .from(schema.parkingZones)
-    .where(eq(schema.parkingZones.id, zoneId))
-    .limit(1);
-  if (!zone) throw new DomainError('Parking zone not found.', 404);
-  const [space] = await db
-    .insert(schema.parkingSpaces)
-    .values({ zoneId, spaceNumber: input.spaceNumber })
-    .returning();
-  return space;
+  const count = Number(input.spaceNumber);
+  if (
+    !/^\d+$/.test(input.spaceNumber) ||
+    !Number.isSafeInteger(count) ||
+    count < 1 ||
+    count > 5000
+  ) {
+    throw new DomainError(
+      'Space count must be an integer between 1 and 5000.',
+      400,
+    );
+  }
+
+  return db.transaction(async (tx) => {
+    const [zone] = await tx
+      .select({ id: schema.parkingZones.id })
+      .from(schema.parkingZones)
+      .where(eq(schema.parkingZones.id, zoneId))
+      .for('update')
+      .limit(1);
+    if (!zone) throw new DomainError('Parking zone not found.', 404);
+
+    const existingSpaces = await tx
+      .select({ spaceNumber: schema.parkingSpaces.spaceNumber })
+      .from(schema.parkingSpaces)
+      .where(eq(schema.parkingSpaces.zoneId, zoneId));
+    const highestNumber = existingSpaces.reduce((highest, space) => {
+      if (!/^\d+$/.test(space.spaceNumber)) return highest;
+      const number = BigInt(space.spaceNumber);
+      return number > highest ? number : highest;
+    }, 0n);
+
+    const spaces = await tx
+      .insert(schema.parkingSpaces)
+      .values(
+        Array.from({ length: count }, (_, index) => ({
+          zoneId,
+          spaceNumber: String(highestNumber + BigInt(index + 1)).padStart(
+            2,
+            '0',
+          ),
+        })),
+      )
+      .returning();
+    return spaces[spaces.length - 1];
+  });
 }
 
 export async function deleteZone(

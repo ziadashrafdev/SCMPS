@@ -406,10 +406,12 @@ Database commands:
 npm run db:generate -w @scmps/database
 npm run db:migrate -w @scmps/database
 npm run db:studio -w @scmps/database
+npm run db:reset
 ```
 
 `db:generate` creates migration files from schema changes, `db:migrate` applies
-pending migrations, and `db:studio` opens Drizzle Studio.
+pending migrations, and `db:studio` opens Drizzle Studio. `db:reset` deletes
+all application data except existing user and account records.
 
 ## Build and tests
 
