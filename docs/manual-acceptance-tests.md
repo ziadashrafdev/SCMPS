@@ -1,6 +1,6 @@
 # SCMPS Manual Acceptance Tests
 
-Three end-to-end tests run by hand through the web interface. Rules that can be checked without a browser (plate normalization, expiry-date validation, 24-hour visitor permit, rejection reason, role checks) are covered by the Jest tests in `packages/database/src/*.test.mjs`.
+Three end-to-end tests run by hand through the web interface. Rules that can be checked without a browser (plate normalization, expiry-date validation, 24-hour visitor permit, rejection reason, role checks) are covered by the Jest Tests in `packages/database/src/*.test.mjs`.
 
 ## How to run the tests
 
