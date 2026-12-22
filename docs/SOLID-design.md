@@ -11,15 +11,15 @@ This document describes the refined design of the implemented prototype, how it 
 
 | MVC part | Where it lives | Responsibility |
 | --- | --- | --- |
+| **Model** | `packages/database` | Database schema (`schema.ts`), authorization rules (`authorization.ts`), transactional services (`services.ts`) and the **domain layer** (`src/domain`). |
 | **View** | `apps/web` (Next.js / React) | Login, registration, dashboard pages, forms. Contains no business rules. |
 | **Controller** | `apps/api/src/features/*/*.routes.ts` (Hono) | Receives HTTP requests, checks the session, validates input (zod `*.validations.ts`), calls a service, returns JSON. |
-| **Model** | `packages/database` | Database schema (`schema.ts`), authorization rules (`authorization.ts`), transactional services (`services.ts`) and the **domain layer** (`src/domain`). |
 
 ```mermaid
 flowchart LR
     V["View<br/>Next.js dashboard"] -->|HTTP + session cookie| C["Controller<br/>Hono routes + zod validation"]
     C --> S["Services<br/>transactions, persistence"]
-    S --> D["Domain layer<br/>Permit, PermitRequest, FinePolicy"]
+    D["Domain layer<br/>Permit, PermitRequest, FinePolicy"]
     S --> DB[("PostgreSQL<br/>Drizzle schema")]
     C --> A["authorization.ts<br/>requireRole"]
 ```
@@ -86,7 +86,6 @@ classDiagram
     }
     class FineCalculator {
         -policies: FinePolicy[]
-        +canCalculate(violationType) boolean
         +calculate(violationType, context) number
     }
     class AuthenticatedUser {
@@ -120,7 +119,7 @@ classDiagram
 | **Abstraction** | `Permit` is abstract: it declares `type`, `expiryDate` and `isValid()` without saying how they work. `FinePolicy` is an interface that hides how a fine is priced. |
 | **Inheritance** | `CampusPermit` and `VisitorPermit` extend `Permit` and reuse `isWithinPeriod()`. `DomainError` and `AuthorizationError` extend `Error`. |
 | **Polymorphism** | `isValid()` and `expiryDate` behave differently per permit type: a campus permit is valid campus-wide until the approved date; a visitor permit lasts exactly 24 hours and only in its own zone. Code can hold a `Permit[]` and call `isValid()` without checking the type. |
-| **Encapsulation** | `PermitRequest` keeps `status` and `rejectionReason` private. They change only through `approve()` and `reject()`, which enforce the rules (must be pending, reason required, expiry in the future). |
+| **Encapsulation** | `PermitRequest` keeps `status` and `rejectionReason` private. After a request is created or rebuilt with `fromRow()`, they change only through `approve()` and `reject()`, which enforce the rules (must be pending, reason required, expiry in the future). |
 
 ---
 
@@ -136,14 +135,9 @@ Each class and module has one reason to change.
 - `authorization.ts` – role and account-status checks (`requireRole`).
 - In the API, each feature folder separates routing (`routes`), input validation (`validations`), data access (`service`) and types (`types`).
 
-**Refinement:** `services.ts` currently groups vehicle, permit, violation and occupancy persistence in one file. Splitting it into `PermitService`, `ViolationService` and `OccupancyService` is the identified next refactoring, and the domain classes already isolate the rules those services will call.
-
 ### O – Open/Closed
 
-The design is open for extension and closed for modification.
-
-- A new pricing rule is a new class implementing `FinePolicy`. `RepeatOffenderPolicy` already extends the behaviour of any other policy without changing `FineCalculator` or `FixedFinePolicy`.
-- A new permit type (for example a contractor permit) is a new subclass of `Permit` with its own `expiryDate` and `isValid()`. Code that works with `Permit` does not change.
+A new pricing rule can be a new class implementing `FinePolicy`. `RepeatOffenderPolicy` already extends the behaviour of another policy without changing `FineCalculator` or `FixedFinePolicy`.
 
 ### L – Liskov Substitution
 
@@ -159,11 +153,7 @@ Interfaces are small and focused.
 
 ### D – Dependency Inversion
 
-High-level logic depends on abstractions.
-
-- `FineCalculator` receives a list of `FinePolicy` objects through its constructor. It does not know which concrete policies exist or where their amounts come from (the `fine_policies` table, a config file, or a test).
-- `PermitRequest.fromRow()` builds the domain object from plain data, so the domain never imports the database layer.
-- Controllers call service functions and never touch SQL directly.
+`requireRole(user, roles)` depends on the `AuthenticatedUser` interface rather than on the database user record. The API middleware builds that shape from the Better Auth session.
 
 ---
 
@@ -173,10 +163,10 @@ High-level logic depends on abstractions.
 | --- | --- |
 | User accounts and roles | Better Auth (`packages/auth`), `authorization.ts` |
 | Vehicle registration (max two vehicles, unique plate) | `registerVehicle` in `services.ts` |
-| Permit request and approval | `PermitRequest`, `CampusPermit` |
-| Visitor permit (24 hours) | `VisitorPermit` |
+| Permit request and approval | `submitPermitRequest`, `approvePermitRequest`, `rejectPermitRequest` in `services.ts`; domain model: `PermitRequest`, `CampusPermit` |
+| Visitor permit (24 hours) | `registerVisitorAndIssuePermit` in `services.ts`; domain model: `VisitorPermit` |
 | Space status and occupancy history | `updateParkingSpaceOccupancy` in `services.ts` |
-| Violations and fines | `recordSecurityViolation`, `confirmViolation`, `FineCalculator`, `FinePolicy` |
+| Violations and fines | `recordSecurityViolation`, `confirmViolation`; domain model: `FineCalculator`, `FinePolicy` |
 
 ---
 
@@ -188,7 +178,7 @@ Data is persisted in PostgreSQL through the Drizzle ORM. The schema is in `packa
 
 ## 6. Testing and traceability
 
-Automated tests run with Jest (`npm test` in `packages/database`). 17 tests pass: 5 service-level acceptance tests and 12 domain tests.
+Automated tests run with Jest (`npm test` in `packages/database`). The suite has 19 tests: 7 service-level tests and 12 domain tests.
 
 | Acceptance test | Behaviour verified | Test |
 | --- | --- | --- |
@@ -208,12 +198,12 @@ Additional domain tests cover polymorphism (`Permit[]`), the rule that a reviewe
 
 | Principle | Evidence in the code |
 | --- | --- |
-| Encapsulation | Private state in `PermitRequest`, changed only by `approve()` / `reject()` |
-| Inheritance | `Permit` → `CampusPermit`, `VisitorPermit` |
+| Encapsulation | Private state in `PermitRequest`, changed by `approve()` / `reject()` |
+| Inheritance | `DomainError` / `AuthorizationError` → `Error`; `Permit` → `CampusPermit`, `VisitorPermit` |
 | Polymorphism | Per-type `isValid()` and `expiryDate` |
-| Abstraction | `Permit` (abstract class), `FinePolicy` (interface) |
-| S | Small classes with one job; feature folders in the API |
-| O | New fine policy or permit type without changing existing classes |
+| Abstraction | `AuthenticatedUser` (interface); `Permit`, `FinePolicy` |
+| S | Feature folders in the API (routes, validations, service, types) |
+| O | New fine policy without changing existing classes |
 | L | Permit subclasses are interchangeable |
-| I | Small `FinePolicy` and `AuthenticatedUser` interfaces |
-| D | `FineCalculator` depends on `FinePolicy`, not on concrete policies |
+| I | Small `AuthenticatedUser` interface; `FinePolicy` |
+| D | `requireRole` depends on `AuthenticatedUser` |
